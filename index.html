@@ -1249,7 +1249,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
               <button type="button" id="traccar-test-btn" class="secondary">فحص الاتصال وحفظ التوكن لجميع الأجهزة</button>
               <button type="button" id="traccar-clear-btn" class="secondary">مسح التوكن المشترك</button>
             </div>
-            <p class="small" style="color:#93c5fd">إصدار الربط: DIQA-PWA-TRACCAR-AUTH-20261101 — بعد تحديث النسخة، جرّب توكن جديد من Traccar.</p>
+            <p class="small" style="color:#93c5fd">إصدار الربط: DIQA-PWA-GPS-FIRST-20261209 — بعد تحديث النسخة، جرّب توكن جديد من Traccar.</p>
              <p class="small" id="traccar-test-status" aria-live="polite">يتم تحميل التوكن المشترك تلقائياً من Firebase. تغيير التوكن هنا ينعكس على الأجهزة المفتوحة.</p>
               <div id="traccar-live-diagnostics" class="small" style="margin-top:8px;color:#93c5fd">حالة Traccar: لم يتم فحص الاتصال بعد.</div><div id="traccar-device-mapping" class="small" style="margin-top:8px;line-height:1.8">بعد الاتصال ستظهر أجهزة Traccar هنا، وبإمكان المدير تحديد المندوب المقابل لكل جهاز.</div>
           </div>
@@ -1853,7 +1853,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
     // =========================
     // 1) خله true حتى تعتمد على Traccar للمواقع
     const USE_TRACCAR = true;
-    window.DIQA_BUILD_ID = "DIQA-PWA-TRACCAR-AUTH-20261101";
+    window.DIQA_BUILD_ID = "DIQA-PWA-GPS-FIRST-20261209";
     console.info("DIQA BUILD:", window.DIQA_BUILD_ID);
 
     // ✅ رابط Traccar Web UI/API على Railway
@@ -1885,7 +1885,8 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
     let traccarDevicesLoadedAt = 0;
     let traccarFailureCount = 0;
     let traccarLastErrorStatus = 0;
-    const TRACCAR_DEVICES_CACHE_MS = 15 * 60 * 1000;
+    const TRACCAR_DEVICES_CACHE_MS = 10000;
+    const TRACCAR_STATUS_FRESH_MS = 35000;
     const TRACCAR_REQUEST_TIMEOUT_MS = 8000;
     const TRACCAR_BACKOFF_MAX_MS = 5 * 60 * 1000;
     function traccarPollingAllowed() {
@@ -2347,6 +2348,8 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
         return {
           deviceId: String(p.deviceId),
           name: dev.name || String(p.deviceId),
+          status: dev.status || null,
+          lastUpdate: tsToMs(dev.lastUpdate) || 0,
           lat: Number(p.latitude),
           lng: Number(p.longitude),
           accuracy: (p.accuracy != null ? Number(p.accuracy) : null),
@@ -2396,12 +2399,13 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
         traccarLastPositions = j.data;
         const linked = j.data.filter(p => findTraccarDriverId(p.deviceId, p.name));
         const freshLinked = linked.filter(p => calcLiveState(p.time).isOnline);
+        const onlineLinked = linked.filter(p => String(p.status || "").toLowerCase() === "online");
         const ali = j.data.filter(p => normalizedPersonName(p.name).includes(normalizedPersonName('علي فاضل')));
         const aliText = ali.length ? (' | علي فاضل: ' + (findTraccarDriverId(ali[0].deviceId, ali[0].name) ? 'مرتبط' : 'غير مرتبط') + '، عمر الإحداثيات ' + (tsToMs(ali[0].time) ? Math.max(0, Math.floor((Date.now()-tsToMs(ali[0].time))/1000)) + ' ثانية' : 'غير معروف')) : ' | لم يستلم موقع علي فاضل';
-        showTraccarLiveDiagnostics('Traccar متصل | المواقع المستلمة: ' + j.data.length + ' | المرتبطة بالمندوبين: ' + linked.length + ' | المباشرة المرتبطة: ' + freshLinked.length + aliText);
+        showTraccarLiveDiagnostics('Traccar متصل | المواقع المستلمة: ' + j.data.length + ' | المرتبطة بالمندوبين: ' + linked.length + ' | المتصلة: ' + onlineLinked.length + ' | إحداثيات حديثة: ' + freshLinked.length + aliText);
 
         // Diagnostics only; do not display secrets such as tokens.
-        window.diqaTraccarStatus = { ok: true, checkedAt: new Date().toISOString(), devicePositions: j.data.length, matchedDrivers: j.data.filter(p => findTraccarDriverId(p.deviceId, p.name)).length, error: null };
+        window.diqaTraccarStatus = { ok: true, checkedAt: new Date().toISOString(), devicePositions: j.data.length, matchedDrivers: linked.length, onlineDrivers: onlineLinked.length, freshPositions: freshLinked.length, error: null };
         if (managerAlert && managerAlert.dataset.traccarError === '1') {
           managerAlert.textContent = '';
           delete managerAlert.dataset.traccarError;
@@ -2510,6 +2514,8 @@ nextDrivers[key] = {
           renderDriverAttendanceBox();
           renderManagerAttendanceList();
         }
+        refreshDriverLocationStatusRows();
+        updateDriverMarkers();
         if (employeesChanged) updateEmployeeMarkers();
 
       } catch (e) {
@@ -2537,7 +2543,7 @@ nextDrivers[key] = {
 
     function getDynamicTraccarPollMs() {
       if (isTrackingBlockedNow()) return getTrackingResumeDelayMs();
-      return traccarPollIntervalForStaticCycles(traccarConsecutiveStaticCycles);
+      return TRACCAR_POLL_MOVING_MS; // refresh device connectivity even while stationary
     }
 
     async function traccarPollLoop() {
@@ -4506,45 +4512,88 @@ nextDrivers[key] = {
       lastKnownLocationsSerialized = JSON.stringify(lastKnownDriversLocationsCache);
     } catch (e) { console.warn('Last known GPS cache unavailable:', e); }
 
-    // Unified last-known location: never replace a newer recorded fix with an older fix.
-    // The FIX timestamp, not the Traccar API response time, determines status.
+    // GPS-first: the newest accurate browser fix wins while fresh. Traccar
+    // is the fallback only when browser GPS is unavailable. Preserve fix time.
     function rebuildDriversLocationsCache() {
-      const merged = { ...lastKnownDriversLocationsCache };
+      const merged = {};
+      const newestKnown = {...lastKnownDriversLocationsCache};
+      const now = Date.now();
       const allIds = new Set([
         ...Object.keys(lastKnownDriversLocationsCache || {}),
         ...Object.keys(traccarDriversLocationsCache || {}),
         ...Object.keys(browserDriversLocationsCache || {})
       ]);
       if (currentDriverId) allIds.add(String(currentDriverId));
+      const valid = loc => validGeoLocation(loc) && tsToMs(loc.updatedAt) > 0 && tsToMs(loc.updatedAt) <= now + 60000;
+      const newest = list => list.filter(valid).sort((a,b) => tsToMs(b.updatedAt)-tsToMs(a.updatedAt))[0];
       allIds.forEach(id => {
-        const candidates = [
-          lastKnownDriversLocationsCache[id],
-          traccarDriversLocationsCache[id],
-          browserDriversLocationsCache[id],
-          (isFreshBrowserDriverLocation() && String(currentDriverId) === id) ? driverBrowserLocationCache : null
-        ].filter(loc => validGeoLocation(loc) && tsToMs(loc.updatedAt) > 0 && tsToMs(loc.updatedAt) <= Date.now() + 60000);
-        // A fresh browser fix is eligible only while recent, but it must never
-        // replace a newer valid Traccar fix merely because its source is GPS.
-        const gpsLive = candidates.filter(loc => loc.source === 'browser' && freshBrowserLocation(loc))
-          .sort((a,b) => tsToMs(b.updatedAt)-tsToMs(a.updatedAt))[0];
-        // If GPS stopped, take a live Traccar fix. Otherwise keep the most recent
-        // real fix from either source, including a stored last-known position.
-        const traccarLive = candidates.filter(loc => loc.source === 'traccar' && calcLiveState(loc.updatedAt).isOnline)
-          .sort((a,b) => tsToMs(b.updatedAt)-tsToMs(a.updatedAt))[0];
-        const newest = candidates.sort((a,b) => tsToMs(b.updatedAt)-tsToMs(a.updatedAt))[0];
-        const chosen = [gpsLive, traccarLive].filter(Boolean)
-          .sort((a,b) => tsToMs(b.updatedAt)-tsToMs(a.updatedAt))[0] || newest;
-        if (chosen) merged[id] = {
-          ...chosen, lat: Number(chosen.lat), lng: Number(chosen.lng), updatedAt: tsToMs(chosen.updatedAt)
-        };
+        const local = (isFreshBrowserDriverLocation() && String(currentDriverId) === id) ? driverBrowserLocationCache : null;
+        const browser = newest([browserDriversLocationsCache[id], local].filter(loc => loc && loc.source === 'browser' && freshBrowserLocation(loc)));
+        const tracker = newest([traccarDriversLocationsCache[id]]);
+        const connection = traccarConnectionForDriver(id);
+        const recentTracker = connection && connection.status === 'online' ? tracker :
+          (!connection && tracker && calcLiveState(tracker.updatedAt).isOnline ? tracker : null);
+        const remote = browserDriversLocationsCache[id];
+        const usableRemote = remote && Number(remote.accuracy) > 0 && Number(remote.accuracy) <= BROWSER_LOCATION_MAX_ACCURACY_M ? remote : null;
+        const last = newest([lastKnownDriversLocationsCache[id], usableRemote, local, tracker]);
+        if (last) newestKnown[id] = {...last, lat:Number(last.lat), lng:Number(last.lng), updatedAt:tsToMs(last.updatedAt)};
+        const chosen = browser || recentTracker || last;
+        if (chosen) merged[id] = {...chosen, lat:Number(chosen.lat), lng:Number(chosen.lng), updatedAt:tsToMs(chosen.updatedAt)};
       });
       driversLocationsCache = merged;
-      lastKnownDriversLocationsCache = { ...merged };
-      const serialized = JSON.stringify(merged);
+      lastKnownDriversLocationsCache = newestKnown;
+      const serialized = JSON.stringify(newestKnown);
       if (serialized !== lastKnownLocationsSerialized) {
         lastKnownLocationsSerialized = serialized;
         try { localStorage.setItem(LAST_KNOWN_DRIVERS_KEY, serialized); } catch (_) {}
       }
+    }
+    // Connectivity is presentation-only; keep GPS age for geofences, attendance and routes.
+    function traccarConnectionForDriver(id) {
+      if (traccarAuthRejected || !traccarDevicesLoadedAt ||
+          Date.now() - traccarDevicesLoadedAt > TRACCAR_STATUS_FRESH_MS) return null;
+      let best = null;
+      for (const device of traccarLastDevices || []) {
+        if (String(findTraccarDriverId(device.id, device.name) || '') !== String(id)) continue;
+        const status = String(device.status || '').toLowerCase();
+        if (!['online', 'unknown', 'offline'].includes(status)) continue;
+        const lastUpdate = tsToMs(device.lastUpdate) || 0;
+        const rank = {online: 3, unknown: 2, offline: 1}[status];
+        if (!best || rank > best.rank || (rank === best.rank && lastUpdate > best.lastUpdate)) {
+          best = {status, lastUpdate, rank, deviceId: String(device.id)};
+        }
+      }
+      return best;
+    }
+    function hasLiveBrowserGPS(id) {
+      const remote = browserDriversLocationsCache[id];
+      const local = String(currentDriverId) === String(id) && isFreshBrowserDriverLocation();
+      return !!(local || (remote && remote.source === 'browser' && freshBrowserLocation(remote)));
+    }
+    function getDriverConnectionState(id, loc) {
+      const fix = calcLiveState(loc && loc.updatedAt);
+      if (loc && loc.source === 'browser' && hasLiveBrowserGPS(id)) {
+        return {...fix, isOnline: true, isWarn: false, isStale: false};
+      }
+      const tracker = traccarConnectionForDriver(id);
+      if (tracker) {
+        return {...fix, isOnline: tracker.status === 'online',
+          isWarn: tracker.status === 'unknown', isStale: tracker.status === 'offline'};
+      }
+      // Without a recent status response, do not assert that Traccar is online.
+      if (!USE_TRACCAR) return fix;
+      return {...fix, isOnline: false, isWarn: !fix.isStale, isStale: fix.isStale};
+    }
+    function getDriverConnectionLabel(id, loc) {
+      const state = getDriverConnectionState(id, loc);
+      const fix = calcLiveState(loc && loc.updatedAt);
+      const tracker = traccarConnectionForDriver(id);
+      if (state.isOnline) {
+        if (loc && loc.source === 'browser' && hasLiveBrowserGPS(id)) return '🟢 متصل — GPS الموقع';
+        return '🟢 Traccar متصل' + (!loc || loc.source !== 'traccar' || !fix.isOnline ? ' — آخر موقع معروف' : ' — موقع حديث');
+      }
+      if (state.isWarn) return '🟠 الاتصال غير مؤكد — آخر موقع معروف';
+      return tracker && tracker.status === 'offline' ? '🔴 منقطع — آخر موقع معروف' : '🔴 لا يوجد اتصال حديث مؤكد — آخر موقع معروف';
     }
     function getDriverLocationSource(loc) {
       return loc && loc.source === 'traccar' ? 'Traccar' : (loc && loc.source === 'browser' ? 'GPS الموقع' : 'غير معروف');
@@ -7313,7 +7362,7 @@ function renderDriverAttendanceBox(tickOnly=false){
       // Keep the local GPS fix in preference to remote caches when it is newer.
       const local = driverBrowserLocationCache;
       if (local && String(local.driverId) === String(currentDriverId) &&
-          validGeoLocation(local) && (!loc || tsToMs(local.updatedAt) >= tsToMs(loc.updatedAt))) {
+          freshBrowserLocation(local)) {
         loc = local;
       }
       if (validGeoLocation(loc)) {
@@ -8134,7 +8183,7 @@ function initMap() {
         Object.entries(driverMarkers).forEach(([id,m]) => {
           const loc = driversLocationsCache[id];
           if (!loc || !m) return;
-          const state = calcLiveState(loc.updatedAt);
+          const state = getDriverConnectionState(id, loc);
           m.setIcon(makeDriverIcon(state.isOnline ? 'online' : state.isWarn ? 'warn' : 'offline', (driversMetaCache[id] && driversMetaCache[id].name) || loc.name || id, id));
         });
         layoutDriverCardsWithoutOverlap();
@@ -13691,24 +13740,21 @@ function renderDriversSelect() {
       statusEl.dataset.diqaDriverLocationStatus = id;
       statusEl.className = 'small';
       const dot = document.createElement('span');
-      let dotClass = 'offline';
-      if (loc && validGeoLocation(loc)) {
-        const state = calcLiveState(loc.updatedAt);
-        dotClass = state.isOnline ? 'online' : (state.isWarn ? 'warn' : 'offline');
-      }
+      const connectionState = getDriverConnectionState(id, loc);
+      const dotClass = connectionState.isOnline ? 'online' : (connectionState.isWarn ? 'warn' : 'offline');
       dot.className = 'status-dot ' + dotClass;
       statusEl.appendChild(dot);
       if (!loc || !validGeoLocation(loc)) {
-        statusEl.appendChild(document.createTextNode('لا يوجد موقع معروف'));
+        statusEl.appendChild(document.createTextNode(getDriverConnectionLabel(id, loc) + ' | لا توجد إحداثيات معروفة'));
         return;
       }
-      const state = calcLiveState(loc.updatedAt);
+      const state = getDriverConnectionState(id, loc);
       const source = getDriverLocationSource(loc);
       const seen = getDriverLastSeenText(loc.updatedAt);
       const acc = loc.accuracy ? Math.round(loc.accuracy) : null;
       const accText = acc ? ` | ±${acc}m` : '';
       const speedText = Number.isFinite(Number(loc.speedKmh)) ? ` | السرعة: ${formatSpeedKmh(loc.speedKmh)}` : '';
-      const label = state.isOnline ? 'مباشر 🟢' : (state.isWarn ? 'آخر موقع 🟠' : 'آخر موقع 🔴 (منقطع أكثر من 3 دقائق)');
+      const label = getDriverConnectionLabel(id, loc);
       statusEl.appendChild(document.createTextNode(`${label} | المصدر: ${source} | ${seen} | الساعة: ${formatTime(loc.updatedAt)}${accText}${speedText}`));
     }
 
@@ -14567,7 +14613,7 @@ function renderDriversSelect() {
         const arrived=diqaCompanyArrivalTime(id,loc);
         if(!arrived)return;
         rows.push({id,loc,arrived,name:(driversMetaCache[id]||{}).name||(loc&&loc.name)||id,
-          state:calcLiveState(loc&&loc.updatedAt)});
+          state:getDriverConnectionState(id, loc)});
       });
       rows.sort((a,b)=>a.arrived-b.arrived||a.name.localeCompare(b.name,'ar'));
       return rows;
@@ -14664,7 +14710,7 @@ function renderDriversSelect() {
         const names = group.members.map(e => {
           const loc = driversLocationsCache[e.id] || {};
           const name = (driversMetaCache[e.id] && driversMetaCache[e.id].name) || loc.name || e.id;
-          return {name, marker:e.marker, id:e.id, loc, state:calcLiveState(loc.updatedAt)};
+          return {name, marker:e.marker, id:e.id, loc, state:getDriverConnectionState(e.id, loc)};
         });
         // Only sort the company cluster. Elsewhere retain existing grouping order.
         const isCompanyGroup = group.members.every(e =>
@@ -14675,7 +14721,7 @@ function renderDriversSelect() {
         );
         // Same motorcycle image as a normal driver; only the name is replaced by count.
         const groupLoc = driversLocationsCache[group.anchor.id] || {};
-        const groupState = calcLiveState(groupLoc.updatedAt);
+        const groupState = {isOnline: names.some(n => n.state.isOnline), isWarn: names.some(n => n.state.isWarn)};
         const groupColor = groupState.isOnline ? 'online' : (groupState.isWarn ? 'warn' : 'offline');
         const cluster = L.marker(group.anchor.marker.getLatLng(), {
           icon:diqaMotorcycleIcon(groupColor, String(names.length), true),
@@ -14734,7 +14780,7 @@ function renderDriversSelect() {
         if (!loc) return;
         if (typeof loc.lat !== "number" || typeof loc.lng !== "number") return;
 
-        const st = calcLiveState(loc.updatedAt);
+        const st = getDriverConnectionState(id, loc);
         // Stale position is still useful as last known location (gray marker).
 
         const liveState = st.isOnline ? "online" : (st.isWarn ? "warn" : "offline");
@@ -14747,10 +14793,11 @@ function renderDriversSelect() {
         const speedText = Number.isFinite(Number(loc.speedKmh)) ? `<br/>السرعة: ${formatSpeedKmh(loc.speedKmh)}` : "";
         const speedSourceText = loc.speedSource === 'traccar' ? `<br/>مصدر السرعة: تراكر` : (loc.speedSource === 'map' ? `<br/>مصدر السرعة: من حركة الخريطة` : `<br/>مصدر السرعة: احتياطي`);
 
-        const stateText = st.isOnline ? "🟢 مباشر" : (st.isWarn ? "🟠 اتصال متأخر — آخر موقع معروف" : "🔴 منقطع أكثر من 3 دقائق — آخر موقع معروف");
+        const stateText = getDriverConnectionLabel(id, loc);
         const sourceText = getDriverLocationSource(loc);
+        const fixAgeText = Math.max(0, Math.floor((Date.now() - tsToMs(loc.updatedAt))/60000)) + " دقيقة";
         const popupKey = JSON.stringify([driverName, sourceText, stateText, tsToMs(loc.updatedAt),
-          accText, speedText, speedSourceText]);
+          accText, speedText, speedSourceText, fixAgeText]);
 
         if (!driverMarkers[id]) {
           const icon = makeDriverIcon(liveState, driverName, id);
@@ -14761,7 +14808,7 @@ function renderDriversSelect() {
             zIndexOffset: 2000
           }).addTo(map);
           const popupHtml = `مندوب: ${driverName}<br/>مصدر الموقع: ${sourceText}<br/>` +
-            `الحالة: ${stateText}<br/>آخر GPS: ${formatTime(loc.updatedAt)}${accText}${speedText}${speedSourceText}`;
+            `الحالة: ${stateText}<br/>آخر GPS: ${formatTime(loc.updatedAt)} (قبل ${fixAgeText})${accText}${speedText}${speedSourceText}`;
           marker.bindPopup(popupHtml);
           marker.on("click",()=>{diqaFocusManagerRoute(id);diqaShowManagerTrip(id);});
           marker._diqaOwnPopup = popupHtml;
@@ -14785,7 +14832,7 @@ function renderDriversSelect() {
           }
           if (marker._diqaPopupKey !== popupKey) {
             const popupHtml = `مندوب: ${driverName}<br/>مصدر الموقع: ${sourceText}<br/>` +
-              `الحالة: ${stateText}<br/>آخر GPS: ${formatTime(loc.updatedAt)}${accText}${speedText}${speedSourceText}`;
+              `الحالة: ${stateText}<br/>آخر GPS: ${formatTime(loc.updatedAt)} (قبل ${fixAgeText})${accText}${speedText}${speedSourceText}`;
             marker._diqaOwnPopup = popupHtml;
             marker._diqaPopupKey = popupKey;
             marker.setPopupContent(popupHtml);
@@ -14807,11 +14854,18 @@ function renderDriversSelect() {
     setInterval(() => {
       if (typeof driversLocationsCache === 'undefined') return;
       if (currentSessionRole === 'manager' || currentSessionRole === 'limited_manager') {
+        const before = Object.fromEntries(Object.entries(driversLocationsCache).map(([id, loc]) => [id, driverLocationRenderKey(loc)]));
+        rebuildDriversLocationsCache();
+        const changed = Object.keys(driversLocationsCache).some(id => before[id] !== driverLocationRenderKey(driversLocationsCache[id]));
         refreshDriverLocationStatusRows();
         updateDriverMarkers();
+        if (changed) {
+          updateManagerAlertAndNotify();
+          queueOrdersEtaSync(ordersWorkDate || getActiveWorkDate());
+        }
       }
       if (currentSessionRole === "driver") updateDriverSelfTrackOnMap();
-    }, 10000);
+    }, 5000);
 
     function makeEmployeeIcon(liveState) {
       // reuse simple icon; liveState kept for future styling if needed
