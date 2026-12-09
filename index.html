@@ -1561,7 +1561,9 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
     .diqa-month-grid thead .grid-date{z-index:4;}.diqa-month-grid tbody tr:nth-child(even) td{background:#172133;}
     .diqa-month-grid tbody td.manual{color:#fcd34d;background:#40321a;}.diqa-month-grid tbody td.zero{color:#fca5a5;}.diqa-month-grid tbody td.future{color:#64748b;}
     .diqa-month-grid tfoot{position:sticky;bottom:0;z-index:3;}.diqa-month-grid tfoot td,.diqa-month-grid tfoot th{background:#14532d;font-weight:bold;}
-    .diqa-month-grid td input{width:72px;min-width:0;text-align:center;padding:5px;box-sizing:border-box;}
+    .diqa-month-grid td input{width:72px;min-width:0;text-align:center;padding:5px;box-sizing:border-box;direction:ltr;}
+    .diqa-month-grid td input[aria-invalid="true"]{outline:2px solid #f87171;}
+    .diqa-month-grid tbody td,.diqa-month-grid tfoot td{direction:ltr;font-variant-numeric:tabular-nums;}
     .diqa-month-grid tbody tr.friday th.grid-date{background:#4a3416;color:#fde68a;}
     .diqa-month-grid tbody td.friday-bonus:not(.manual){color:#86efac;}
     .diqa-month-grid .grid-weekday{display:block;color:inherit;font-size:11px;font-weight:normal;opacity:.85;margin-top:3px;}
@@ -1582,7 +1584,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
   <p class="small" id="diqa-grid-status" role="status"></p>
   <p class="small" data-monthly-att-status></p>
   <div id="diqa-grid-table" tabindex="0" aria-label="جدول ساعات الحضور الشهري"></div>
-  <p class="small">0 = غياب مسجل، — = بيانات غير متاحة أو يوم غير مكتمل، اللون الأصفر = تعديل يدوي. 8.5 تعني 8 ساعات ونصف. المجموع محسوب بالدقائق ثم يعرض بالساعات. الجمعة: +6 ساعات للمندوبين الصباحيين وجميع الموظفين الحاضرين (صيانة ومبيعات وغيرهم)، وبحد أقصى 13 ساعة. الأخضر = إضافة الجمعة، والأصفر = قيمة نهائية عدّلها المدير.</p>
+  <p class="small">00:00 = غياب مسجل، — = بيانات غير متاحة أو يوم غير مكتمل، اللون الأصفر = تعديل يدوي. 08:30 تعني 8 ساعات و30 دقيقة. أدخل الساعات:الدقائق (مثلاً 12:55). المجموع محسوب بالدقائق ويعرض بالساعات والدقائق دون حد 24 ساعة. الجمعة: +06:00 للمندوبين الصباحيين وجميع الموظفين الحاضرين (صيانة ومبيعات وغيرهم)، وبحد أقصى 13:00 يومياً. الأخضر = إضافة الجمعة، والأصفر = قيمة نهائية عدّلها المدير.</p>
 </div>
 
           <!-- ========================= -->
@@ -12401,7 +12403,16 @@ function subscribeEmployees(){
     const gridStatus = msg => { gridEl('status').textContent=msg; };
     const gridManager = () => currentSessionRole==='manager';
     function gridMinutes(v){ return Math.min(780, Math.max(0, Math.round(Number(v)||0))); }
-    function gridHours(m){ return String(Number((m/60).toFixed(2))); }
+    function gridHours(m){
+      const minutes=Math.max(0,Math.round(Number(m)||0));
+      return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+    }
+    function gridParseHours(value){
+      const text=String(value).trim().replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)-(d.charCodeAt(0)>=0x6f0?0x6f0:0x660)));
+      const match=/^(\d{1,6})(?::([0-5]\d))?$/.exec(text);
+      if(!match)return null;
+      return gridMinutes(Number(match[1])*60+Number(match[2]||0));
+    }
     function gridExpand(value){
       const box=document.getElementById('diqa-monthly-att-manager');
       const expanded=!!value&&gridManager()&&diqaGrid.opened;
@@ -12481,7 +12492,7 @@ function subscribeEmployees(){
           td.textContent=v.minutes===null?'—':gridHours(v.minutes);
           if(v.minutes!==null){sums[i]+=v.minutes;count[i]++;td.title=`${Math.floor(v.minutes/60)} ساعة و${v.minutes%60} دقيقة`+(v.manual?' — تعديل المدير':'');}
           if(v.manual)td.classList.add('manual');else if(v.minutes===0)td.classList.add('zero');
-          if(v.bonus){td.classList.add('friday-bonus');td.title+=' — حضور '+gridHours(v.base)+' ساعة + 6 ساعات الجمعة (الحد الأقصى 13)';}
+          if(v.bonus){td.classList.add('friday-bonus');td.title+=' — حضور '+gridHours(v.base)+' + 06:00 الجمعة (الحد الأقصى 13:00)';}
           if(key>latest)td.classList.add('future');
           else g.inputs.push({td,dd,p,original:v.minutes,input:null,col:i});
         }
@@ -12494,7 +12505,7 @@ function subscribeEmployees(){
     }
     function gridTryRender(){
       const g=diqaGrid;g.ready=g.archiveLoaded&&g.overridesLoaded&&g.metaLoaded;
-      if(g.ready){gridRender();if(!g.editing&&!g.busy)gridStatus('السجل جاهز — إضافة الجمعة +6 ساعات لجميع الموظفين والمندوبين الصباحيين الحاضرين فقط، بحد أقصى 13 ساعة.');}
+      if(g.ready){gridRender();if(!g.editing&&!g.busy)gridStatus('السجل جاهز — إضافة الجمعة +6 ساعات لجميع الموظفين والمندوبين الصباحيين الحاضرين فقط، بحد أقصى 13:00.');}
       gridSetButtons();
     }
     async function gridLoad(){
@@ -12522,19 +12533,25 @@ function subscribeEmployees(){
       await gridLoad();
     }
     function gridRecalculate(){
-      const g=diqaGrid,sums=g.totalCells.map(()=>0),counts=g.totalCells.map(()=>0);
-      for(const c of g.inputs){const value=c.input.value.trim();if(value!==''&&Number.isFinite(Number(value))&&Number(value)>=0){sums[c.col]+=gridInputMinutes(c);counts[c.col]++;}}
-      g.totalCells.forEach((cell,i)=>cell.textContent=counts[i]?gridHours(sums[i]):'—');
+      const g=diqaGrid,sums=g.totalCells.map(()=>0),counts=g.totalCells.map(()=>0),invalid=g.totalCells.map(()=>false);
+      for(const c of g.inputs){
+        const value=c.input.value.trim(), minutes=gridInputMinutes(c);
+        const bad=minutes===null&&(value!==''||c.original!==null);
+        c.input.setAttribute('aria-invalid',String(bad));
+        if(bad)invalid[c.col]=true;
+        if(minutes!==null){sums[c.col]+=minutes;counts[c.col]++;}
+      }
+      g.totalCells.forEach((cell,i)=>cell.textContent=!invalid[i]&&counts[i]?gridHours(sums[i]):'—');
     }
-    function gridInputMinutes(c){return c.input.value===c.initialText?c.original:gridMinutes(Number(c.input.value)*60);}
+    function gridInputMinutes(c){return c.input.value.trim()===c.initialText?c.original:gridParseHours(c.input.value);}
     function gridEdit(){
       const g=diqaGrid;if(!gridManager()||!g.ready||g.editing||g.busy||!g.opened)return;
       const password=prompt('أدخل رمز التعديل السري للمدير:');
       if(password===null)return;
       if(password!==ATTENDANCE_EDIT_PASSWORD){gridStatus('رمز التعديل غير صحيح.');return;}
         g.editing=true;
-        for(const c of g.inputs){const input=document.createElement('input');input.type='number';input.min='0';input.max='13';input.step='any';input.inputMode='decimal';input.placeholder='—';input.value=c.original===null?'':gridHours(c.original);c.initialText=input.value;c.input=input;input.setAttribute('aria-label',`${c.p.name} ${c.dd}/${g.month.slice(5)}`);input.addEventListener('input',gridRecalculate);input.addEventListener('change',()=>{if(Number(input.value)>13)input.value='13';gridRecalculate();});c.td.replaceChildren(input);}
-        gridStatus('وضع التعديل — عدّل الخلايا ثم احفظ.');
+        for(const c of g.inputs){const input=document.createElement('input');input.type='text';input.inputMode='text';input.autocomplete='off';input.placeholder='HH:MM';input.title='الساعات:الدقائق، مثال 12:55 أو 12 للساعات الكاملة. الحد الأعلى 13:00';input.value=c.original===null?'':gridHours(c.original);c.initialText=input.value;c.input=input;input.setAttribute('aria-label',`${c.p.name} ${c.dd}/${g.month.slice(5)}`);input.addEventListener('input',gridRecalculate);input.addEventListener('change',()=>{const minutes=gridInputMinutes(c);if(minutes!==null)input.value=gridHours(minutes);gridRecalculate();});c.td.replaceChildren(input);}
+        gridStatus('وضع التعديل — اكتب الساعات:الدقائق (مثلاً 12:55)، ثم احفظ. الحد الأعلى 13:00.');
         gridSetButtons();
     }
     function gridCancel(){const g=diqaGrid;g.editing=false;g.pending=false;gridRender();gridStatus('تم إلغاء التغييرات غير المحفوظة.');}
@@ -12543,9 +12560,10 @@ function subscribeEmployees(){
       const updates={};const latest=getAutoAttendanceTargetDateKey(new Date());
       for(const c of g.inputs){
         const text=c.input.value.trim();if(text===c.initialText)continue;
-        if(text===''||!Number.isFinite(Number(text))||Number(text)<0){gridStatus('اكتب قيمة صحيحة من 0 إلى 13؛ لا يمكن حذف قيمة موجودة بتركها فارغة.');c.input.focus();return;}
+        const minutes=gridInputMinutes(c);
+        if(minutes===null){gridStatus('اكتب الساعات:الدقائق بشكل صحيح (مثلاً 08:30؛ الدقائق من 00 إلى 59). لا يمكن حذف قيمة موجودة بتركها فارغة.');c.input.focus();return;}
         if(`${g.month}-${c.dd}`>latest)continue;
-        const minutes=gridMinutes(Number(text)*60);if(minutes===c.original)continue;
+        if(minutes===c.original)continue;
         updates[`${c.dd}/${c.p.kind}/${c.p.id}`]={minutes,name:c.p.name,editedAt:firebase.database.ServerValue.TIMESTAMP,editedBy:'manager'};
       }
       if(!Object.keys(updates).length){gridCancel();gridStatus('لا توجد تغييرات للحفظ.');return;}
