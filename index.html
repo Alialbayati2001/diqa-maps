@@ -1562,6 +1562,13 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
     .diqa-month-grid tbody td.manual{color:#fcd34d;background:#40321a;}.diqa-month-grid tbody td.zero{color:#fca5a5;}.diqa-month-grid tbody td.future{color:#64748b;}
     .diqa-month-grid tfoot{position:sticky;bottom:0;z-index:3;}.diqa-month-grid tfoot td,.diqa-month-grid tfoot th{background:#14532d;font-weight:bold;}
     .diqa-month-grid td input{width:72px;min-width:0;text-align:center;padding:5px;box-sizing:border-box;}
+    .diqa-month-grid tbody tr.friday th.grid-date{background:#4a3416;color:#fde68a;}
+    .diqa-month-grid tbody td.friday-bonus:not(.manual){color:#86efac;}
+    .diqa-month-grid .grid-weekday{display:block;color:inherit;font-size:11px;font-weight:normal;opacity:.85;margin-top:3px;}
+    #diqa-monthly-att-manager.diqa-grid-expanded:not(.hidden){position:fixed!important;inset:0!important;z-index:2147483100;box-sizing:border-box;margin:0!important;border-radius:0;display:flex;flex-direction:column;max-width:none;width:100%;height:100%;height:100dvh;overflow:auto;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));}
+    #diqa-monthly-att-manager.diqa-grid-expanded #diqa-grid-table{flex:1 1 auto;min-height:150px;max-height:none;}
+    #diqa-monthly-att-manager.diqa-grid-expanded > :not(#diqa-grid-table){flex-shrink:0;}
+    body.diqa-grid-scroll-lock{overflow:hidden!important;}
   </style>
   <h3 style="margin:4px 0 10px">سجل ساعات الحضور الشهري</h3>
   <div class="att-row" style="align-items:center;gap:8px;flex-wrap:wrap">
@@ -1570,11 +1577,12 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
     <button type="button" id="diqa-grid-save">حفظ التعديلات</button>
     <button type="button" class="secondary" id="diqa-grid-cancel">إلغاء</button>
     <button type="button" class="secondary" id="diqa-grid-open">تحديث السجل</button>
+    <button type="button" class="secondary" id="diqa-grid-expand" aria-pressed="false">⛶ تكبير الجدول</button>
   </div>
   <p class="small" id="diqa-grid-status" role="status"></p>
   <p class="small" data-monthly-att-status></p>
   <div id="diqa-grid-table" tabindex="0" aria-label="جدول ساعات الحضور الشهري"></div>
-  <p class="small">0 = غياب مسجل، — = بيانات غير متاحة أو يوم غير مكتمل، اللون الأصفر = تعديل يدوي. 8.5 تعني 8 ساعات ونصف. المجموع محسوب بالدقائق ثم يعرض بالساعات.</p>
+  <p class="small">0 = غياب مسجل، — = بيانات غير متاحة أو يوم غير مكتمل، اللون الأصفر = تعديل يدوي. 8.5 تعني 8 ساعات ونصف. المجموع محسوب بالدقائق ثم يعرض بالساعات. الجمعة: +6 ساعات للمندوبين الصباحيين وجميع الموظفين الحاضرين (صيانة ومبيعات وغيرهم)، وبحد أقصى 13 ساعة. الأخضر = إضافة الجمعة، والأصفر = قيمة نهائية عدّلها المدير.</p>
 </div>
 
           <!-- ========================= -->
@@ -12246,6 +12254,19 @@ function subscribeEmployees(){
     }
     function diqaMonthlyDateKey(month, day){ return month + '-' + String(day).padStart(2,'0'); }
     function diqaMonthlyMonthRef(month){ return db.ref(`${DIQA_MONTHLY_ROOT}/${month}`); }
+    const DIQA_WEEKDAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+    function diqaMonthlyWeekday(dateKey){ return new Date(dateKey+'T12:00:00Z').getUTCDay(); }
+    function diqaMonthlyDriverShift(meta, inTime, workedMs){
+      meta=meta||{};
+      const value=meta.deliveryShiftType||meta.shiftType||meta.shift||meta.workShift||meta.deliveryFeeShiftType||'';
+      const label=String(value).trim();
+      // Check half shift first: the existing normalizer treats some Arabic evening labels as full.
+      if(/نص|نصف|مسائ/.test(label)&&!/كامل|صباح/.test(label))return 'half';
+      const explicit=normalizeDeliveryShiftType(value);
+      if(explicit)return explicit;
+      const hour=/^\d{2}:\d{2}$/.test(inTime||'')?Number(inTime.slice(0,2)):null;
+      return (Number(workedMs)>=8*3600000 || (hour!==null&&hour<14))?'full':'half';
+    }
     function diqaMonthlyPersonRecord(doc, meta, personId, kind, dateKey){
       const sessions = normalizeSessions(doc || {});
       const dayLimit = cutoffMsForDateKey(dateKey, kind === 'employees' ? 'attendanceEmployees' : 'attendance', personId, doc || {});
@@ -12268,6 +12289,7 @@ function subscribeEmployees(){
         durationMs: Math.max(0, Math.round(worked)),
         creditedMinutes: Math.min(780, Math.max(0, Math.round(worked / 60000))),
         sessionCount: valid.length,
+        ...(kind==='drivers'?{shiftType:diqaMonthlyDriverShift(meta,firstIn?formatHHMM(firstIn):'',worked)}:{}),
         attended: !!firstIn
       };
     }
@@ -12380,6 +12402,14 @@ function subscribeEmployees(){
     const gridManager = () => currentSessionRole==='manager';
     function gridMinutes(v){ return Math.min(780, Math.max(0, Math.round(Number(v)||0))); }
     function gridHours(m){ return String(Number((m/60).toFixed(2))); }
+    function gridExpand(value){
+      const box=document.getElementById('diqa-monthly-att-manager');
+      const expanded=!!value&&gridManager()&&diqaGrid.opened;
+      box.classList.toggle('diqa-grid-expanded',expanded);
+      document.body.classList.toggle('diqa-grid-scroll-lock',expanded);
+      gridEl('expand').textContent=expanded?'↙ تصغير الجدول':'⛶ تكبير الجدول';
+      gridEl('expand').setAttribute('aria-pressed',String(expanded));
+    }
     function gridSetButtons(){
       const g=diqaGrid;
       gridEl('open').disabled=g.busy||g.editing;
@@ -12387,6 +12417,7 @@ function subscribeEmployees(){
       gridEl('save').disabled=!g.editing||!g.ready||g.busy;
       gridEl('cancel').disabled=!g.editing||g.busy;
       gridEl('month').disabled=g.busy||g.editing;
+      gridEl('expand').disabled=!g.opened;
     }
     function gridUnsubscribe(){
       const g=diqaGrid;
@@ -12396,6 +12427,7 @@ function subscribeEmployees(){
     function gridClose(){
       const g=diqaGrid; g.generation++; gridUnsubscribe();
       Object.assign(g,{month:'',archive:{},overrides:{},meta:{},editing:false,busy:false,ready:false,pending:false,opened:false,inputs:[],archiveLoaded:false,overridesLoaded:false,metaLoaded:false});
+      gridExpand(false);
       gridEl('table').replaceChildren();
       gridEl('month').value=diqaMonthlyMonthOf(toISODateLocal(new Date()));
       gridStatus('سجل الحضور الشهري — للمدير فقط.'); gridSetButtons();
@@ -12416,9 +12448,14 @@ function subscribeEmployees(){
       const g=diqaGrid, override=(((g.overrides[dd]||{})[p.kind]||{})[p.id]);
       if(override && typeof override.minutes==='number') return {minutes:gridMinutes(override.minutes),manual:true};
       const raw=((((g.archive.days||{})[dd]||{})[p.kind]||{})[p.id]);
-      if(raw && typeof raw.creditedMinutes==='number') return {minutes:gridMinutes(raw.creditedMinutes),manual:false};
-      if(raw && typeof raw.durationMs==='number') return {minutes:gridMinutes(raw.durationMs/60000),manual:false};
-      return {minutes:null,manual:false};
+      if(!raw)return {minutes:null,manual:false};
+      const base=typeof raw.creditedMinutes==='number'?gridMinutes(raw.creditedMinutes):typeof raw.durationMs==='number'?gridMinutes(raw.durationMs/60000):null;
+      if(base===null)return {minutes:null,manual:false};
+      const friday=diqaMonthlyWeekday(g.month+'-'+dd)===5;
+      const attended=base>0 && raw.attended!==false;
+      const eligible=p.kind==='employees'||(p.kind==='drivers'&&(raw.shiftType||diqaMonthlyDriverShift((g.meta.driversMeta||{})[p.id]||{},raw.inTime,raw.durationMs))==='full');
+      const bonus=friday&&attended&&eligible;
+      return {minutes:gridMinutes(base+(bonus?360:0)),manual:false,bonus,base};
     }
     function gridRender(){
       const g=diqaGrid; if(!g.ready||!gridManager())return;
@@ -12427,7 +12464,7 @@ function subscribeEmployees(){
       table.className='diqa-month-grid'; g.inputs=[];
       const thead=table.createTHead(), groups=thead.insertRow(), names=thead.insertRow();
       const th=(row,value)=>{const el=document.createElement('th');el.textContent=value;row.appendChild(el);return el;};
-      const date=th(groups,'التاريخ');date.rowSpan=2;date.className='grid-date';
+      const date=th(groups,'التاريخ / اليوم');date.rowSpan=2;date.className='grid-date';
       for(const [kind,label] of [['employees','الموظفون'],['drivers','المندوبون']]){
         const count=people.filter(p=>p.kind===kind).length;if(count){const h=th(groups,label);h.colSpan=count;h.className=kind;}
       }
@@ -12436,12 +12473,15 @@ function subscribeEmployees(){
       const latest=getAutoAttendanceTargetDateKey(new Date());
       for(let day=1;day<=diqaMonthlyDays(g.month);day++){
         const dd=String(day).padStart(2,'0'), key=diqaMonthlyDateKey(g.month,day), row=body.insertRow();
-        th(row,`${day} / ${Number(g.month.slice(5))}`).className='grid-date';
+        const weekday=diqaMonthlyWeekday(key), dateCell=th(row,`${day} / ${Number(g.month.slice(5))}`);dateCell.className='grid-date';
+        const dayName=document.createElement('span');dayName.className='grid-weekday';dayName.textContent=DIQA_WEEKDAYS[weekday];dateCell.appendChild(dayName);
+        if(weekday===5)row.classList.add('friday');
         for(let i=0;i<people.length;i++){
           const p=people[i], td=row.insertCell(), v=key>latest?{minutes:null,manual:false}:gridCellValue(dd,p);
           td.textContent=v.minutes===null?'—':gridHours(v.minutes);
           if(v.minutes!==null){sums[i]+=v.minutes;count[i]++;td.title=`${Math.floor(v.minutes/60)} ساعة و${v.minutes%60} دقيقة`+(v.manual?' — تعديل المدير':'');}
           if(v.manual)td.classList.add('manual');else if(v.minutes===0)td.classList.add('zero');
+          if(v.bonus){td.classList.add('friday-bonus');td.title+=' — حضور '+gridHours(v.base)+' ساعة + 6 ساعات الجمعة (الحد الأقصى 13)';}
           if(key>latest)td.classList.add('future');
           else g.inputs.push({td,dd,p,original:v.minutes,input:null,col:i});
         }
@@ -12454,11 +12494,11 @@ function subscribeEmployees(){
     }
     function gridTryRender(){
       const g=diqaGrid;g.ready=g.archiveLoaded&&g.overridesLoaded&&g.metaLoaded;
-      if(g.ready){gridRender();if(!g.editing&&!g.busy)gridStatus('السجل جاهز — الساعات اليومية بحد أقصى 13 ساعة.');}
+      if(g.ready){gridRender();if(!g.editing&&!g.busy)gridStatus('السجل جاهز — إضافة الجمعة +6 ساعات لجميع الموظفين والمندوبين الصباحيين الحاضرين فقط، بحد أقصى 13 ساعة.');}
       gridSetButtons();
     }
     async function gridLoad(){
-      const g=diqaGrid;if(!gridManager()||!g.opened||g.editing)return;
+      const g=diqaGrid;if(!gridManager()||!g.opened||g.editing||g.busy)return;
       const month=gridEl('month').value;if(!diqaMonthlyDays(month))return;
       const generation=++g.generation;gridUnsubscribe();
       Object.assign(g,{month,archive:{},overrides:{},meta:{},ready:false,editing:false,pending:false,archiveLoaded:false,overridesLoaded:false,metaLoaded:false,inputs:[]});
@@ -12470,7 +12510,8 @@ function subscribeEmployees(){
       g.ref.on('value',s=>{if(valid()){g.overrides=s.val()||{};g.overridesLoaded=true;gridTryRender();}},fail);
       g.archiveRef.on('value',s=>{if(valid()){g.archive={days:s.val()||{}};g.archiveLoaded=true;gridTryRender();}},fail);
       try{
-        g.meta=await fetchAutoAttendanceMetaSnapshot();if(!valid())return;g.metaLoaded=true;gridTryRender();
+        const meta=await fetchAutoAttendanceMetaSnapshot();
+        if(!valid())return;g.meta=meta;g.metaLoaded=true;gridTryRender();
         const latest=getAutoAttendanceTargetDateKey(new Date());
         if(!diqaMonthlyWorking && month<=diqaMonthlyMonthOf(latest)) await diqaMonthlyBackfill(month,latest,diqaMonthlySession);
       }catch(e){if(valid())gridStatus('تعذّر استكمال أرشفة الأيام: '+e.message);}
@@ -12520,6 +12561,8 @@ function subscribeEmployees(){
     gridEl('save').addEventListener('click',gridSave);
     gridEl('cancel').addEventListener('click',gridCancel);
     gridEl('month').addEventListener('change',gridLoad);
+    gridEl('expand').addEventListener('click',()=>gridExpand(!document.getElementById('diqa-monthly-att-manager').classList.contains('diqa-grid-expanded')));
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('diqa-monthly-att-manager').classList.contains('diqa-grid-expanded'))gridExpand(false);});
     gridClose();
 
     document.addEventListener('visibilitychange',()=>{if(!document.hidden && diqaMonthlyTimer)diqaMonthlyProcess();});
