@@ -11433,14 +11433,7 @@ function subscribeEmployees(){
           </tr>
         `;
 
-        const list = Object.entries(ordersCache || {})
-          .map(([id,o])=>({ id, ...(o||{}) }))
-          .filter(x => String(x.assignedDriverId || "") === driverId)
-          .sort((a,b)=>{
-            const ta = tsToMs(a.createdAt || a.nearbyAt || a.deliveredAt || a.returnedAt || 0);
-            const tb = tsToMs(b.createdAt || b.nearbyAt || b.deliveredAt || b.returnedAt || 0);
-            return ta - tb;
-          });
+        const list = getDriverBreakdownRows(driverId);
 
         tbodyEl.innerHTML = "";
 
@@ -11792,9 +11785,9 @@ function subscribeEmployees(){
         .map(([orderId, o]) => ({ id: orderId, ...(o || {}) }))
         .filter(x => String(x.assignedDriverId || "") === id)
         .sort((a,b)=>{
-          const ta = tsToMs(a.deliveredAt || a.returnedAt || a.nearbyAt || a.createdAt || 0);
-          const tb = tsToMs(b.deliveredAt || b.returnedAt || b.nearbyAt || b.createdAt || 0);
-          return tb - ta;
+          const ta = tsToMs(a.createdAt || a.nearbyAt || a.deliveredAt || a.returnedAt || 0);
+          const tb = tsToMs(b.createdAt || b.nearbyAt || b.deliveredAt || b.returnedAt || 0);
+          return ta - tb;
         });
     }
 
