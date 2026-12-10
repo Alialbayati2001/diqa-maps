@@ -1009,7 +1009,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
   <div id="diqa-assistive-wrap" role="group" aria-label="اختصار الدقة العائم">
     <div id="diqa-assistive-menu" hidden>
       <div class="diqa-assistive-title">⚡ اختصارات الدقّة</div>
-      <button type="button" data-diqa-quick="chat">💬 المحادثات</button>
+      <button type="button" data-diqa-quick="chat">✉️ الرسائل</button>
       <button type="button" data-diqa-quick="map">🗺️ الخريطة</button>
       <button type="button" data-diqa-quick="install">📲 تثبيت كتطبيق</button>
       <button type="button" data-diqa-quick="notifications">🔔 التنبيهات</button>
@@ -1183,77 +1183,30 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
 
     <!-- MANAGER -->
     <div class="card hidden" id="manager-card">
-
-      <!-- Leave administration: explicitly hidden from limited_manager / Mohammed Najm. -->
-      <section id="diqa-leave-manager-panel" class="diqa-leave-panel diqa-leave-manager-panel" aria-label="إدارة طلبات الإجازة" hidden>
-        <div class="diqa-leave-head"><h3>🏖️ إدارة طلبات الإجازة <span id="diqa-leave-manager-count" class="diqa-leave-new-count"></span></h3></div>
-        <div class="diqa-leave-summary">خاص بالمدير الأصلي حصراً، وتُحفظ الموافقات بصورة دائمة. تعارض المندوبين منفصل عن تعارض الموظفين.</div>
-        <h4 style="margin:14px 0 5px">طلبات بانتظار القرار</h4>
-        <div id="diqa-leave-pending-list" class="diqa-leave-items"></div>
-        <h4 style="margin:18px 0 6px">تقويم الإجازات الموافق عليها</h4>
-        <div class="diqa-leave-cal-top"><button type="button" id="diqa-leave-manager-prev">‹ السابق</button>
-          <strong id="diqa-leave-manager-month-label">—</strong>
-          <button type="button" id="diqa-leave-manager-next">التالي ›</button></div>
-        <div id="diqa-leave-manager-cal" class="diqa-leave-calendar"></div>
-        <div id="diqa-leave-booked-days" class="diqa-leave-booked-days"></div>
-        <p class="diqa-leave-help">🟡 علامة التعارض تعني وجود موافقتين أو أكثر بنفس اليوم لنفس الفئة. مندوب + موظف ما يعتبر تعارض.</p>
-        <details><summary>📋 الطلبات التي تم البت بها</summary><div id="diqa-leave-decided-list" class="diqa-leave-items"></div></details>
-        <div id="diqa-leave-manager-status" class="diqa-leave-status" role="status" aria-live="polite"></div>
-      </section>
-
-      <!-- DIQA: Conversation review, only the actual manager account sees this panel. -->
-      <section id="diqa-manager-convos" class="diqa-manager-convos hidden" aria-label="محادثات الفريق">
-        <div class="diqa-manager-convos-heading">
-          <button id="diqa-manager-convos-toggle" type="button" class="secondary" aria-expanded="false" aria-controls="diqa-manager-convos-content">💬 محادثات</button>
-          <span class="small">سجل آخر 48 ساعة بين أعضاء الفريق • للمدير الأصلي فقط</span>
-        </div>
-        <div id="diqa-manager-convos-content" class="hidden">
-          <p id="diqa-manager-convos-status" class="small" role="status"></p>
-          <div id="diqa-manager-convos-list" class="diqa-manager-convos-list"></div>
-        </div>
-      </section>
+<style>
+#manager-card .diqa-admin-panel[hidden],#manager-card .diqa-admin-map-shared[hidden],#manager-card [data-admin-go][hidden],#manager-card .diqa-admin-count[hidden]{display:none!important}
+.app:has(#manager-card:not(.hidden)){max-width:1560px}
+#manager-card .diqa-admin-shell{display:grid;grid-template-columns:210px minmax(0,1fr);gap:16px;align-items:start;margin-top:14px}
+#manager-card .diqa-admin-nav{display:flex;flex-direction:column;gap:7px;position:sticky;top:12px;min-width:0;background:#111827;border:1px solid #334155;border-radius:14px;padding:8px;z-index:10}
+#manager-card .diqa-admin-nav button{display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:right;width:100%;margin:0;padding:10px;background:#172337;color:#e2e8f0;border:1px solid transparent;border-radius:9px;font-size:14px;white-space:normal}
+#manager-card .diqa-admin-nav button[aria-current="page"]{background:#183c55;border-color:#38bdf8;color:#e0f2fe;font-weight:700}
+#manager-card .diqa-admin-content{min-width:0;max-width:100%}
+#manager-card .diqa-admin-panel{min-width:0;margin-bottom:12px}
+#manager-card .diqa-admin-title{margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #334155;color:#e2e8f0}
+#manager-card .diqa-admin-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0}
+#manager-card .diqa-admin-kpi{padding:14px;text-align:right;background:#172337;border:1px solid #334155;border-radius:11px;color:#e2e8f0;margin:0;min-width:0;white-space:normal}
+#manager-card .diqa-admin-kpi strong{display:block;color:#7dd3fc;font-size:23px;margin-top:8px;overflow-wrap:anywhere}
+#manager-card .diqa-admin-count{background:#b91c1c;color:white;border-radius:20px;padding:2px 7px;font-size:11px;margin-inline-start:auto}
+#manager-card .diqa-admin-secondary{margin-top:16px;border:1px solid #334155;border-radius:10px;padding:10px}
+#manager-card .diqa-admin-secondary summary{cursor:pointer;color:#93c5fd;font-weight:bold;padding:6px}
+#manager-card .diqa-admin-map-shared{min-width:0;margin-top:10px}
+@media(max-width:900px){#manager-card .diqa-admin-shell{grid-template-columns:minmax(0,1fr);gap:10px}#manager-card .diqa-admin-nav{position:sticky;top:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:5px}#manager-card .diqa-admin-nav button{font-size:12px;justify-content:center;padding:7px 3px;gap:3px;text-align:center}#manager-card .diqa-admin-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
       <div class="row" style="align-items:center; margin-bottom:10px;">
         <div class="col">
           <h2 id="diqa-manager-page-title">لوحة المدير</h2>
-<div id="diqa-manager-photo-wrapper" class="diqa-profile-card" data-diqa-account="manager:main">
-   <img class="diqa-profile-photo" id="diqa-manager-profile-photo" alt="صورة المدير" loading="lazy" decoding="async" hidden>
-  <span class="diqa-profile-fallback" id="diqa-manager-profile-fallback" aria-hidden="true">👤</span>
-  <div class="diqa-profile-details"><strong>الصورة الشخصية للمدير — حساب مستقل</strong>
-    <div class="diqa-profile-actions">
-      <input type="file" id="diqa-manager-photo-file" accept="image/*" hidden>
-      <button type="button" class="secondary" id="diqa-manager-photo-upload">📷 رفع / تغيير الصورة</button>
-      <button type="button" class="secondary" id="diqa-manager-photo-delete">حذف الصورة</button>
-    </div><span class="diqa-photo-status" id="diqa-manager-photo-status">الصورة ثابتة لجميع الأجهزة.</span>
-  </div>
-</div>
-<div id="diqa-limited-manager-photo-wrapper" class="hidden"><div class="diqa-profile-card" id="diqa-limited-employee-profile-card" data-diqa-account-role="employee">
-   <img class="diqa-profile-photo" id="diqa-limited-employee-profile-photo" alt="الصورة الشخصية" loading="lazy" decoding="async" hidden>
-  <span class="diqa-profile-fallback" id="diqa-limited-employee-profile-fallback" aria-hidden="true">👤</span>
-  <div class="diqa-profile-details"><strong>صورة الموظف محمد نجم — مستقلة عن صورة المدير</strong>
-    <div class="diqa-profile-actions">
-      <input type="file" id="diqa-limited-employee-photo-file" accept="image/*" hidden>
-      <button type="button" class="secondary" id="diqa-limited-employee-photo-upload">📷 رفع / تغيير الصورة</button>
-      <button type="button" class="secondary" id="diqa-limited-employee-photo-delete">حذف الصورة</button>
-    </div>
-    <span class="diqa-photo-status" id="diqa-limited-employee-photo-status">تُحفظ الصورة على Firebase وتبقى بعد التحديث.</span>
-  </div>
-</div></div>
-          <span class="badge">خريطة + إدارة المندوبين + الزبائن</span>
-
           <!-- تنبيه نصي داخل الصفحة -->
           <p id="manager-alert" class="small" style="color:#fca5a5; margin:8px 0 0;"></p>
-          <div id="traccar-settings" class="att-box" style="margin-top:10px">
-            <label for="traccar-token-input">اتصال Traccar — توكن مشترك لجميع الأجهزة (Firebase)</label>
-            <input id="traccar-token-input" type="password" autocomplete="off" spellcheck="false" placeholder="Token" />
-            <div class="inline-actions">
-              <button type="button" id="traccar-test-btn" class="secondary">فحص الاتصال وحفظ التوكن لجميع الأجهزة</button>
-              <button type="button" id="traccar-clear-btn" class="secondary">مسح التوكن المشترك</button>
-            </div>
-            <p class="small" style="color:#93c5fd">إصدار الربط: DIQA-PWA-GPS-FIRST-20261209 — بعد تحديث النسخة، جرّب توكن جديد من Traccar.</p>
-             <p class="small" id="traccar-test-status" aria-live="polite">يتم تحميل التوكن المشترك تلقائياً من Firebase. تغيير التوكن هنا ينعكس على الأجهزة المفتوحة.</p>
-              <div id="traccar-live-diagnostics" class="small" style="margin-top:8px;color:#93c5fd">حالة Traccar: لم يتم فحص الاتصال بعد.</div><div id="traccar-device-mapping" class="small" style="margin-top:8px;line-height:1.8">بعد الاتصال ستظهر أجهزة Traccar هنا، وبإمكان المدير تحديد المندوب المقابل لكل جهاز.</div>
-          </div>
-
           <div class="inline-actions">
             <label class="badge" style="cursor:pointer;">
               <input type="checkbox" id="beep-toggle" class="cb" checked>
@@ -1288,127 +1241,66 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
           <button class="secondary" id="logout-manager">تسجيل الخروج</button>
         </div>
       </div>
-
-      <div class="row">
-        <div class="col">
+<div class="diqa-admin-shell"><nav class="diqa-admin-nav" aria-label="أقسام المدير"><button type="button" data-admin-go="home" aria-current="false"> <span aria-hidden="true">🏠</span> الرئيسية</button>
+<button type="button" data-admin-go="map" aria-current="false"> <span aria-hidden="true">🗺️</span> المتابعة المباشرة</button>
+<button type="button" data-admin-go="orders" aria-current="false"> <span aria-hidden="true">📋</span> الطلبات والحسابات</button>
+<button type="button" data-admin-go="returns" aria-current="false"> <span aria-hidden="true">↩️</span> الرواجع</button>
+<button type="button" data-admin-go="attendance" aria-current="false"> <span aria-hidden="true">🕒</span> الحضور والإجازات<span id="diqa-admin-leave-badge" class="diqa-admin-count" hidden></span></button>
+<button type="button" data-admin-go="clients" aria-current="false"> <span aria-hidden="true">👥</span> الزبائن</button>
+<button type="button" data-admin-go="team" aria-current="false"> <span aria-hidden="true">👤</span> إدارة الفريق</button>
+<button type="button" data-admin-go="messages" aria-current="false"> <span aria-hidden="true">✉️</span> الرسائل</button>
+<button type="button" data-admin-go="settings" aria-current="false"> <span aria-hidden="true">⚙️</span> إعدادات النظام</button>
+</nav><main class="diqa-admin-content"><h2 id="diqa-admin-section-title" class="diqa-admin-title">الرئيسية</h2><section class="diqa-admin-panel" data-admin-panel="home"  hidden>
+<p class="small">نظرة مختصرة على العمل حسب التاريخ المختار. اضغط على أي بطاقة لفتح القسم.</p><div class="diqa-admin-kpis"><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >طلبات اليوم المختار<strong id="diqa-admin-kpi-orders">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >تم التسليم<strong id="diqa-admin-kpi-delivered">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >قيد التوصيل<strong id="diqa-admin-kpi-active">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="returns" >الرواجع<strong id="diqa-admin-kpi-returns">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="map" >المندوبون المتصلون<strong id="diqa-admin-kpi-online">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="map" >طلبات متأخرة<strong id="diqa-admin-kpi-late">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >المبالغ غير المستلمة<strong id="diqa-admin-kpi-cash">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="attendance" >مندوبون سجّلوا حضورًا<strong id="diqa-admin-kpi-attendance">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="attendance" data-admin-original="true" >طلبات إجازة جديدة<strong id="diqa-admin-kpi-leave">—</strong></button></div>
+</section>
+<section class="diqa-admin-panel" data-admin-panel="map"  hidden>
           <h3>الخريطة</h3>
           <div class="hint">✅ الطلبات تظهر كمربعات على الخريطة حسب الحالة: مسجل 🟦 / قريب 🟨 / تم التسليم 🟩 / راجع 🟥</div>
-          <div class="area-tools">
-            <h4 style="margin:0 0 8px">إدارة المناطق على الخريطة</h4>
-            <div class="row">
-              <div class="col">
-                <label for="area-select">اختر المنطقة</label>
-                <select id="area-select">
-                  <option value="">-- اختر منطقة --</option>
-                </select>
-              </div>
-              <div class="col">
-                <label for="area-name-input">اسم المنطقة</label>
-                <input id="area-name-input" type="text" placeholder="مثال: السيدية" />
-              </div>
-              <div class="col">
-                <label for="area-color-input">لون المنطقة</label>
-                <input id="area-color-input" type="color" value="#22c55e" />
-              </div>
-            </div>
-            <div class="inline-actions">
-              <button type="button" id="area-draw-btn">✏️ رسم حر لمنطقة جديدة</button>
-              <button type="button" id="area-edit-btn" class="secondary">🧩 تعديل الحدود</button>
-              <button type="button" id="area-save-btn" class="secondary hidden">💾 حفظ المنطقة</button>
-              <button type="button" id="area-cancel-btn" class="secondary hidden">إلغاء</button>
-              <button type="button" id="area-delete-btn" class="danger-outline">🗑️ حذف المنطقة</button>
-            </div>
-            <div class="vertex-hint">أثناء الرسم الحر: اضغط ضغطة مطوّلة واسحب على الخريطة ثم ارفع يدك/الماوس. يمكن أيضًا إضافة نقطة بضغطة سريعة إذا احتجت. عند الانتهاء اضغط حفظ. أثناء التعديل: حرّك النقاط، واضغط على الخريطة لإضافة نقطة جديدة، واضغط يمين على أي نقطة لحذفها.</div>
-            <div class="status" id="area-editor-status"></div>
-          </div>
-          <div class="area-tools" style="border-color:#0ea5e9" id="diqa-motor-router-settings">
-            <h4>🛵 محرك مسارات الدراجات النارية — Valhalla motor_scooter</h4>
-            <p class="small">أدخل رابط سيرفر Valhalla مهيأ بخرائط بغداد ويدعم HTTPS/CORS. بدون سيرفر فعّال سيستخدم النظام OSRM للسيارات كحل مؤقت، وليس مسار دراجات نارية.</p>
-            <label for="diqa-motor-router-url">رابط خدمة التوجيه (بدون /route)</label>
-            <input id="diqa-motor-router-url" type="url" dir="ltr" placeholder="https://routing.example.com" autocomplete="off">
-            <button type="button" id="diqa-motor-router-save">اختبار وحفظ على Firebase</button>
-            <button type="button" id="diqa-motor-router-clear" class="secondary">إيقاف المحرك المخصص</button>
-            <div class="small" id="diqa-motor-router-status" aria-live="polite">لم يتم إعداد سيرفر الدراجات النارية.</div>
-          </div>
-          <div class="area-tools" id="diqa-crossings-editor" style="border-color:#0e7490">
-            <h4 style="margin:0 0 8px">🛵 معابر واختصارات الدراجات النارية — بغداد</h4>
-            <p class="hint">سجّل فقط المعبر الذي تأكدت أن الدراجة النارية تستطيع عبوره فعلياً وبشكل مسموح. حدد مدخله ومخرجه من الخريطة؛ المعابر غير المسجلة لا تُفترض تلقائياً.</p>
-            <label for="diqa-crossing-name">اسم الجسر / المعبر</label>
-            <input id="diqa-crossing-name" placeholder="مثلاً: معبر مؤكد في منطقة ..." maxlength="100">
-            <div class="row">
-              <div class="col"><button type="button" class="secondary" id="diqa-crossing-a-pick">📍 حدد مدخل المعبر على الخريطة</button><input id="diqa-crossing-a" placeholder="خط العرض, خط الطول — المدخل" dir="ltr"></div>
-              <div class="col"><button type="button" class="secondary" id="diqa-crossing-b-pick">📍 حدد مخرج المعبر على الخريطة</button><input id="diqa-crossing-b" placeholder="خط العرض, خط الطول — المخرج" dir="ltr"></div>
-            </div>
-            <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="diqa-crossing-confirm" style="width:auto;margin:0"> أؤكد أن مرور الدراجة النارية عبر هذا المعبر ممكن ومسموح</label>
-            <button type="button" id="diqa-crossing-add">حفظ المعبر لجميع الأجهزة</button>
-            <div id="diqa-crossing-feedback" class="small" role="status"></div>
-            <div id="diqa-crossing-list" class="list" style="max-height:180px;margin-top:8px"></div>
-          </div>
-          <div id="map"></div>
-
           <div class="area-orders-box">
             <h4 style="margin:10px 0 8px">عدد الطلبات لكل منطقة</h4>
             <div id="area-orders-summary"></div>
           </div>
-        </div>
 
-        <div class="col">
-          <div id="drivers-management-section">
-            <h3>إدارة المندوبين</h3>
-            <label for="new-driver-name">اسم المندوب الجديد</label>
-            <input id="new-driver-name" type="text" placeholder="مثال: حسين أحمد" />
-
-            <label for="new-driver-pin">PIN للمندوب (4 أرقام)</label>
-            <!-- ✅ فقط ضبطنا 4 أرقام -->
-            <input id="new-driver-pin" type="password" inputmode="numeric" maxlength="4" placeholder="مثال: 1999" />
-
-            <button id="add-driver-btn">إضافة مندوب</button>
-            <p class="small" id="driver-add-msg"></p>
-            <div class="list" id="drivers-list"></div>
+</section>
+<section class="diqa-admin-panel" data-admin-panel="orders"  hidden>
+          <div style="margin-top:10px">
+            <label for="manager-driver-filter-inline">اختر اسم المندوب</label>
+            <select id="manager-driver-filter-inline" style="max-width:240px;">
+              <option value="">كل المندوبين</option>
+            </select>
           </div>
-<div id="employees-management-section">
-<hr style="border-color:#111827;margin:10px 0;" />
-
-<h3>إدارة الموظفين</h3>
-<label for="new-employee-name">اسم الموظف الجديد</label>
-<input id="new-employee-name" type="text" placeholder="مثال: علي فاضل" />
-
-<label for="new-employee-pin">PIN للموظف (4 أرقام)</label>
-<input id="new-employee-pin" type="password" inputmode="numeric" maxlength="4" placeholder="مثال: 1999" />
-
-<button id="add-employee-btn">إضافة موظف</button>
-<p class="small" id="employee-add-msg"></p>
-<div class="list" id="employees-list"></div>
-</div>
-
+          <!-- ✅ NEW: ملخص التحصيل + الفواتير لكل مندوب -->
           <hr style="border-color:#111827;margin:10px 0;" />
+          <h4>ملخص كل مندوب (تحصيل + فواتير)</h4>
+          <div class="hint">✅ يعزل المبالغ والطلبات لكل مندوب. تقدر تختار مندوب من الفلتر حتى يظهر وحده.</div>
+          <div class="inline-actions" id="driver-report-actions">
+            <button id="print-driver-report-btn" class="secondary">🖨️ طباعة هذا المندوب A4</button>
+            <button id="download-driver-report-image-btn" class="secondary">🖼️ تحميل صورة الملخص</button>
+            <button id="print-all-drivers-reports-btn">🖨️ طباعة جميع المندوبين A4</button>
+            <button id="show-all-drivers-fees-btn" class="secondary">💰 أجور كل المندوبين</button>
+          </div>
+          <div id="all-drivers-fees-box" class="sum-box" style="display:none;margin-bottom:10px"></div>
+          <div id="manager-driver-breakdown" class="driver-report">
+            <div class="driver-report-head">
+              <div class="driver-report-name">اسم المندوب: <span class="mono" id="driver-report-name">—</span></div>
+              <div class="driver-report-date">اليوم/الشهر/السنة: <span class="mono" id="driver-report-date">—</span></div>
+            </div>
 
-          <h3>إضافة زبون</h3>
-          <p class="small">أدخل الإحداثيات من Google Maps (ضغط مطوّل على الموقع ونسخ الأرقام).</p>
-          <label for="client-name">اسم الزبون</label>
-          <input id="client-name" type="text" placeholder="مثال: مركز الدقّة - السيدية" />
-          
-          <label for="client-map-url">رابط موقع الزبون (Google Maps)</label>
-          <input id="client-map-url" type="text" placeholder="الصق رابط Google Maps هنا وسيتم استخراج الإحداثيات تلقائياً" />
-          <p class="small" id="client-map-url-status"></p>
-<label for="client-lat">Latitude</label>
-          <input id="client-lat" type="text" placeholder="33.3152" />
-          <label for="client-lng">Longitude</label>
-          <input id="client-lng" type="text" placeholder="44.3661" />
-<button type="button" id="pick-client-on-map" class="btn">
-  📍 حدد موقع الزبون من الخريطة
-</button>
-<small id="pick-hint" style="display:block;opacity:.8;margin-top:6px"></small>
-          <button id="add-client-btn">إضافة زبون</button>
-          <p class="small" id="client-add-msg"></p>
+            <div class="table-wrap">
+              <table class="report-table" id="manager-driver-breakdown-table">
+                <thead id="manager-driver-breakdown-thead"></thead>
+                <tbody id="manager-driver-breakdown-tbody"></tbody>
+              </table>
+            </div>
 
-          <h4>قائمة الزبائن</h4>
-          <label for="client-search-manager">بحث باسم الزبون</label>
-          <input id="client-search-manager" type="text" placeholder="اكتب اسم الزبون..." />
+            <div class="driver-report-foot small" id="driver-report-footer"></div>
+          </div>
 
-          <div class="list" id="clients-list"></div>
+          <div style="margin-top:8px;text-align:center">
+            <button id="manager-breakdown-add-row-btn" class="secondary">+ إضافة صف جديد</button>
+          </div>
 
-          <!-- =========================
+<details class="diqa-admin-secondary" id="diqa-admin-legacy-orders" open><summary>تسجيل الطلبات ومتابعة التحصيل (الواجهة الحالية)</summary>          <!-- =========================
                ✅ Orders (Manager)
                ========================= -->
           <hr style="border-color:#111827;margin:10px 0;" />
@@ -1449,12 +1341,6 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
           <input id="manager-client-pick" list="clients-datalist" type="text" placeholder="اكتب اسم الزبون واختر من الاقتراحات..." />
           <p class="small">يعرض كل طلبات هذا الزبون في يوم: <span class="mono" id="manager-client-orders-date">—</span></p>
           <div class="list" id="manager-client-orders-today-list"></div>
-          <div style="margin-top:10px">
-            <label for="manager-driver-filter-inline">اختر اسم المندوب</label>
-            <select id="manager-driver-filter-inline" style="max-width:240px;">
-              <option value="">كل المندوبين</option>
-            </select>
-          </div>
           <!-- ========================= -->
 
           <div class="tabs" id="manager-orders-tabs">
@@ -1479,42 +1365,21 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
 
 
 
-          <!-- ✅ NEW: ملخص التحصيل + الفواتير لكل مندوب -->
-          <hr style="border-color:#111827;margin:10px 0;" />
-          <h4>ملخص كل مندوب (تحصيل + فواتير)</h4>
-          <div class="hint">✅ يعزل المبالغ والطلبات لكل مندوب. تقدر تختار مندوب من الفلتر حتى يظهر وحده.</div>
-          <div class="inline-actions" id="driver-report-actions">
-            <button id="print-driver-report-btn" class="secondary">🖨️ طباعة هذا المندوب A4</button>
-            <button id="download-driver-report-image-btn" class="secondary">🖼️ تحميل صورة الملخص</button>
-            <button id="print-all-drivers-reports-btn">🖨️ طباعة جميع المندوبين A4</button>
-            <button id="show-all-drivers-fees-btn" class="secondary">💰 أجور كل المندوبين</button>
-          </div>
-          <div id="all-drivers-fees-box" class="sum-box" style="display:none;margin-bottom:10px"></div>
-          <div id="manager-driver-breakdown" class="driver-report">
-            <div class="driver-report-head">
-              <div class="driver-report-name">اسم المندوب: <span class="mono" id="driver-report-name">—</span></div>
-              <div class="driver-report-date">اليوم/الشهر/السنة: <span class="mono" id="driver-report-date">—</span></div>
-            </div>
-
-            <div class="table-wrap">
-              <table class="report-table" id="manager-driver-breakdown-table">
-                <thead id="manager-driver-breakdown-thead"></thead>
-                <tbody id="manager-driver-breakdown-tbody"></tbody>
-              </table>
-            </div>
-
-            <div class="driver-report-foot small" id="driver-report-footer"></div>
-          </div>
-
-          <div style="margin-top:8px;text-align:center">
-            <button id="manager-breakdown-add-row-btn" class="secondary">+ إضافة صف جديد</button>
-          </div>
-
+</details>
+</section>
+<section class="diqa-admin-panel" data-admin-panel="returns"  hidden>
 <!-- ✅ قائمة كاملة للطلبات الراجعة لكل المندوبين -->
           <hr style="border-color:#111827;margin:10px 0;" />
           <h4>كل الطلبات الراجعة (لكل المندوبين)</h4>
+          <p class="small">سجل مستقل للمراجعة مع نظام المبيعات. لا يؤثر مبلغ الراجع على التحصيل أو أجور المندوب.</p>
+          <div id="diqa-return-audit-summary" class="att-box" aria-live="polite"></div>
+          <div class="inline-actions"><select id="diqa-return-audit-scope"><option value="day">اليوم المختار</option><option value="all">كل التواريخ المحفوظة</option></select><select id="diqa-return-audit-filter"><option value="all">الكل</option><option value="missing">بدون مبلغ</option><option value="pending">لم يدقق</option><option value="matched">تم التدقيق</option><option value="delivery_return">راجع كامل</option><option value="partial_return">راجع ضمني</option><option value="legacy_return">راجع سابق</option><option value="replacement">استبدال</option></select><input id="diqa-return-audit-search" placeholder="بحث عن زبون أو قطعة أو مندوب"/><button class="secondary" id="diqa-return-audit-reload">تحديث الكشف</button><button class="secondary" id="diqa-return-audit-export">تحميل Excel</button><button class="secondary" id="diqa-return-audit-image">تحميل صورة</button><button class="secondary" id="diqa-return-audit-print">طباعة الكشف</button></div>
+          <p class="small" id="diqa-return-audit-load-status" role="status"></p>
           <div class="list" id="manager-returned-all-list"></div>
 
+
+</section>
+<section class="diqa-admin-panel" data-admin-panel="attendance"  hidden>
           <!-- =========================
                ✅ Attendance (Manager)
                ========================= -->
@@ -1588,10 +1453,190 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
   <p class="small">00:00 = غياب مسجل، — = بيانات غير متاحة أو يوم غير مكتمل، اللون الأصفر = تعديل يدوي. 08:30 تعني 8 ساعات و30 دقيقة. أدخل الساعات:الدقائق (مثلاً 12:55). المجموع محسوب بالدقائق ويعرض بالساعات والدقائق دون حد 24 ساعة. الجمعة: +06:00 للمندوبين الصباحيين وجميع الموظفين الحاضرين (صيانة ومبيعات وغيرهم)، وبحد أقصى 13:00 يومياً. الأخضر = إضافة الجمعة، والأصفر = قيمة نهائية عدّلها المدير.</p>
 </div>
 
-          <!-- ========================= -->
-        </div>
-      </div>
+      <!-- Leave administration: explicitly hidden from limited_manager / Mohammed Najm. -->
+      <section id="diqa-leave-manager-panel" class="diqa-leave-panel diqa-leave-manager-panel" aria-label="إدارة طلبات الإجازة" hidden>
+        <div class="diqa-leave-head"><h3>🏖️ إدارة طلبات الإجازة <span id="diqa-leave-manager-count" class="diqa-leave-new-count"></span></h3></div>
+        <div class="diqa-leave-summary">خاص بالمدير الأصلي حصراً، وتُحفظ الموافقات بصورة دائمة. تعارض المندوبين منفصل عن تعارض الموظفين.</div>
+        <h4 style="margin:14px 0 5px">طلبات بانتظار القرار</h4>
+        <div id="diqa-leave-pending-list" class="diqa-leave-items"></div>
+        <h4 style="margin:18px 0 6px">تقويم الإجازات الموافق عليها</h4>
+        <div class="diqa-leave-cal-top"><button type="button" id="diqa-leave-manager-prev">‹ السابق</button>
+          <strong id="diqa-leave-manager-month-label">—</strong>
+          <button type="button" id="diqa-leave-manager-next">التالي ›</button></div>
+        <div id="diqa-leave-manager-cal" class="diqa-leave-calendar"></div>
+        <div id="diqa-leave-booked-days" class="diqa-leave-booked-days"></div>
+        <p class="diqa-leave-help">🟡 علامة التعارض تعني وجود موافقتين أو أكثر بنفس اليوم لنفس الفئة. مندوب + موظف ما يعتبر تعارض.</p>
+        <details><summary>📋 الطلبات التي تم البت بها</summary><div id="diqa-leave-decided-list" class="diqa-leave-items"></div></details>
+        <div id="diqa-leave-manager-status" class="diqa-leave-status" role="status" aria-live="polite"></div>
+      </section>
+
+</section>
+<section class="diqa-admin-panel" data-admin-panel="clients"  hidden>
+          <hr style="border-color:#111827;margin:10px 0;" />
+
+          <h3>إضافة زبون</h3>
+          <p class="small">أدخل الإحداثيات من Google Maps (ضغط مطوّل على الموقع ونسخ الأرقام).</p>
+          <label for="client-name">اسم الزبون</label>
+          <input id="client-name" type="text" placeholder="مثال: مركز الدقّة - السيدية" />
+          
+          <label for="client-map-url">رابط موقع الزبون (Google Maps)</label>
+          <input id="client-map-url" type="text" placeholder="الصق رابط Google Maps هنا وسيتم استخراج الإحداثيات تلقائياً" />
+          <p class="small" id="client-map-url-status"></p>
+<label for="client-lat">Latitude</label>
+          <input id="client-lat" type="text" placeholder="33.3152" />
+          <label for="client-lng">Longitude</label>
+          <input id="client-lng" type="text" placeholder="44.3661" />
+<button type="button" id="pick-client-on-map" class="btn">
+  📍 حدد موقع الزبون من الخريطة
+</button>
+<small id="pick-hint" style="display:block;opacity:.8;margin-top:6px"></small>
+          <button id="add-client-btn">إضافة زبون</button>
+          <p class="small" id="client-add-msg"></p>
+
+          <h4>قائمة الزبائن</h4>
+          <label for="client-search-manager">بحث باسم الزبون</label>
+          <input id="client-search-manager" type="text" placeholder="اكتب اسم الزبون..." />
+
+          <div class="list" id="clients-list"></div>
+
+
+</section>
+<section class="diqa-admin-panel" data-admin-panel="team"  hidden>
+<div id="diqa-manager-photo-wrapper" class="diqa-profile-card" data-diqa-account="manager:main">
+   <img class="diqa-profile-photo" id="diqa-manager-profile-photo" alt="صورة المدير" loading="lazy" decoding="async" hidden>
+  <span class="diqa-profile-fallback" id="diqa-manager-profile-fallback" aria-hidden="true">👤</span>
+  <div class="diqa-profile-details"><strong>الصورة الشخصية للمدير — حساب مستقل</strong>
+    <div class="diqa-profile-actions">
+      <input type="file" id="diqa-manager-photo-file" accept="image/*" hidden>
+      <button type="button" class="secondary" id="diqa-manager-photo-upload">📷 رفع / تغيير الصورة</button>
+      <button type="button" class="secondary" id="diqa-manager-photo-delete">حذف الصورة</button>
+    </div><span class="diqa-photo-status" id="diqa-manager-photo-status">الصورة ثابتة لجميع الأجهزة.</span>
+  </div>
+</div>
+<div id="diqa-limited-manager-photo-wrapper" class="hidden"><div class="diqa-profile-card" id="diqa-limited-employee-profile-card" data-diqa-account-role="employee">
+   <img class="diqa-profile-photo" id="diqa-limited-employee-profile-photo" alt="الصورة الشخصية" loading="lazy" decoding="async" hidden>
+  <span class="diqa-profile-fallback" id="diqa-limited-employee-profile-fallback" aria-hidden="true">👤</span>
+  <div class="diqa-profile-details"><strong>صورة الموظف محمد نجم — مستقلة عن صورة المدير</strong>
+    <div class="diqa-profile-actions">
+      <input type="file" id="diqa-limited-employee-photo-file" accept="image/*" hidden>
+      <button type="button" class="secondary" id="diqa-limited-employee-photo-upload">📷 رفع / تغيير الصورة</button>
+      <button type="button" class="secondary" id="diqa-limited-employee-photo-delete">حذف الصورة</button>
     </div>
+    <span class="diqa-photo-status" id="diqa-limited-employee-photo-status">تُحفظ الصورة على Firebase وتبقى بعد التحديث.</span>
+  </div>
+</div></div>
+          <div id="drivers-management-section">
+            <h3>إدارة المندوبين</h3>
+            <label for="new-driver-name">اسم المندوب الجديد</label>
+            <input id="new-driver-name" type="text" placeholder="مثال: حسين أحمد" />
+
+            <label for="new-driver-pin">PIN للمندوب (4 أرقام)</label>
+            <!-- ✅ فقط ضبطنا 4 أرقام -->
+            <input id="new-driver-pin" type="password" inputmode="numeric" maxlength="4" placeholder="مثال: 1999" />
+
+            <button id="add-driver-btn">إضافة مندوب</button>
+            <p class="small" id="driver-add-msg"></p>
+            <div class="list" id="drivers-list"></div>
+          </div>
+<div id="employees-management-section">
+<hr style="border-color:#111827;margin:10px 0;" />
+
+<h3>إدارة الموظفين</h3>
+<label for="new-employee-name">اسم الموظف الجديد</label>
+<input id="new-employee-name" type="text" placeholder="مثال: علي فاضل" />
+
+<label for="new-employee-pin">PIN للموظف (4 أرقام)</label>
+<input id="new-employee-pin" type="password" inputmode="numeric" maxlength="4" placeholder="مثال: 1999" />
+
+<button id="add-employee-btn">إضافة موظف</button>
+<p class="small" id="employee-add-msg"></p>
+<div class="list" id="employees-list"></div>
+</div>
+
+
+</section>
+<section class="diqa-admin-panel" data-admin-panel="messages"  hidden>
+      <!-- DIQA: Conversation review, only the actual manager account sees this panel. -->
+      <section id="diqa-manager-convos" class="diqa-manager-convos hidden" aria-label="رسائل الفريق">
+        <div class="diqa-manager-convos-heading">
+          <h3 style="margin:0">محادثات الفريق</h3>
+          <span class="small">سجل آخر 48 ساعة بين أعضاء الفريق • للمدير الأصلي فقط</span>
+        </div>
+        <div id="diqa-manager-convos-content">
+          <p id="diqa-manager-convos-status" class="small" role="status"></p>
+          <div id="diqa-manager-convos-list" class="diqa-manager-convos-list"></div>
+        </div>
+      </section>
+
+</section>
+<section class="diqa-admin-panel" data-admin-panel="settings"  hidden>
+          <div id="traccar-settings" class="att-box" style="margin-top:10px">
+            <label for="traccar-token-input">اتصال Traccar — توكن مشترك لجميع الأجهزة (Firebase)</label>
+            <input id="traccar-token-input" type="password" autocomplete="off" spellcheck="false" placeholder="Token" />
+            <div class="inline-actions">
+              <button type="button" id="traccar-test-btn" class="secondary">فحص الاتصال وحفظ التوكن لجميع الأجهزة</button>
+              <button type="button" id="traccar-clear-btn" class="secondary">مسح التوكن المشترك</button>
+            </div>
+            <p class="small" style="color:#93c5fd">إصدار الربط: DIQA-PWA-GPS-FIRST-20261209 — بعد تحديث النسخة، جرّب توكن جديد من Traccar.</p>
+             <p class="small" id="traccar-test-status" aria-live="polite">يتم تحميل التوكن المشترك تلقائياً من Firebase. تغيير التوكن هنا ينعكس على الأجهزة المفتوحة.</p>
+              <div id="traccar-live-diagnostics" class="small" style="margin-top:8px;color:#93c5fd">حالة Traccar: لم يتم فحص الاتصال بعد.</div><div id="traccar-device-mapping" class="small" style="margin-top:8px;line-height:1.8">بعد الاتصال ستظهر أجهزة Traccar هنا، وبإمكان المدير تحديد المندوب المقابل لكل جهاز.</div>
+          </div>
+          <div class="area-tools">
+            <h4 style="margin:0 0 8px">إدارة المناطق على الخريطة</h4>
+            <div class="row">
+              <div class="col">
+                <label for="area-select">اختر المنطقة</label>
+                <select id="area-select">
+                  <option value="">-- اختر منطقة --</option>
+                </select>
+              </div>
+              <div class="col">
+                <label for="area-name-input">اسم المنطقة</label>
+                <input id="area-name-input" type="text" placeholder="مثال: السيدية" />
+              </div>
+              <div class="col">
+                <label for="area-color-input">لون المنطقة</label>
+                <input id="area-color-input" type="color" value="#22c55e" />
+              </div>
+            </div>
+            <div class="inline-actions">
+              <button type="button" id="area-draw-btn">✏️ رسم حر لمنطقة جديدة</button>
+              <button type="button" id="area-edit-btn" class="secondary">🧩 تعديل الحدود</button>
+              <button type="button" id="area-save-btn" class="secondary hidden">💾 حفظ المنطقة</button>
+              <button type="button" id="area-cancel-btn" class="secondary hidden">إلغاء</button>
+              <button type="button" id="area-delete-btn" class="danger-outline">🗑️ حذف المنطقة</button>
+            </div>
+            <div class="vertex-hint">أثناء الرسم الحر: اضغط ضغطة مطوّلة واسحب على الخريطة ثم ارفع يدك/الماوس. يمكن أيضًا إضافة نقطة بضغطة سريعة إذا احتجت. عند الانتهاء اضغط حفظ. أثناء التعديل: حرّك النقاط، واضغط على الخريطة لإضافة نقطة جديدة، واضغط يمين على أي نقطة لحذفها.</div>
+            <div class="status" id="area-editor-status"></div>
+          </div>
+          <div class="area-tools" style="border-color:#0ea5e9" id="diqa-motor-router-settings">
+            <h4>🛵 محرك مسارات الدراجات النارية — Valhalla motor_scooter</h4>
+            <p class="small">أدخل رابط سيرفر Valhalla مهيأ بخرائط بغداد ويدعم HTTPS/CORS. بدون سيرفر فعّال سيستخدم النظام OSRM للسيارات كحل مؤقت، وليس مسار دراجات نارية.</p>
+            <label for="diqa-motor-router-url">رابط خدمة التوجيه (بدون /route)</label>
+            <input id="diqa-motor-router-url" type="url" dir="ltr" placeholder="https://routing.example.com" autocomplete="off">
+            <button type="button" id="diqa-motor-router-save">اختبار وحفظ على Firebase</button>
+            <button type="button" id="diqa-motor-router-clear" class="secondary">إيقاف المحرك المخصص</button>
+            <div class="small" id="diqa-motor-router-status" aria-live="polite">لم يتم إعداد سيرفر الدراجات النارية.</div>
+          </div>
+          <div class="area-tools" id="diqa-crossings-editor" style="border-color:#0e7490">
+            <h4 style="margin:0 0 8px">🛵 معابر واختصارات الدراجات النارية — بغداد</h4>
+            <p class="hint">سجّل فقط المعبر الذي تأكدت أن الدراجة النارية تستطيع عبوره فعلياً وبشكل مسموح. حدد مدخله ومخرجه من الخريطة؛ المعابر غير المسجلة لا تُفترض تلقائياً.</p>
+            <label for="diqa-crossing-name">اسم الجسر / المعبر</label>
+            <input id="diqa-crossing-name" placeholder="مثلاً: معبر مؤكد في منطقة ..." maxlength="100">
+            <div class="row">
+              <div class="col"><button type="button" class="secondary" id="diqa-crossing-a-pick">📍 حدد مدخل المعبر على الخريطة</button><input id="diqa-crossing-a" placeholder="خط العرض, خط الطول — المدخل" dir="ltr"></div>
+              <div class="col"><button type="button" class="secondary" id="diqa-crossing-b-pick">📍 حدد مخرج المعبر على الخريطة</button><input id="diqa-crossing-b" placeholder="خط العرض, خط الطول — المخرج" dir="ltr"></div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="diqa-crossing-confirm" style="width:auto;margin:0"> أؤكد أن مرور الدراجة النارية عبر هذا المعبر ممكن ومسموح</label>
+            <button type="button" id="diqa-crossing-add">حفظ المعبر لجميع الأجهزة</button>
+            <div id="diqa-crossing-feedback" class="small" role="status"></div>
+            <div id="diqa-crossing-list" class="list" style="max-height:180px;margin-top:8px"></div>
+          </div>
+
+</section>
+<div id="diqa-admin-map-shared" class="diqa-admin-map-shared" hidden>          <div id="map"></div>
+</div></main></div>
+</div>
 
     <!-- DRIVER -->
     <div class="card hidden" id="driver-card">
@@ -3086,13 +3131,15 @@ nextDrivers[key] = {
       const pairs=new Map();
       // This is a snapshot of existing inboxes; the duplicate entry in the
       // other participant's inbox is deduplicated by message push key.
-      for(const [ownerKey,account] of Object.entries(diqaManagerReviewData||{})){
+      const reviewData={...(diqaManagerReviewData||{})};
+      if(diqaChatUserKey&&diqaChatInbox)reviewData[diqaChatUserKey]=diqaChatInbox;
+      for(const [ownerKey,account] of Object.entries(reviewData)){
         if(!account||typeof account!=='object')continue;
         const owner=diqaSocialFindPerson(ownerKey);
-        if(!owner||owner.role==='manager')continue;
+        if(!owner)continue;
         for(const [peerKey,raw] of Object.entries(account.chats||{})){
           const peer=diqaSocialFindPerson(peerKey);
-          if(!peer||peer.role==='manager'||peerKey===ownerKey)continue;
+          if(!peer||peerKey===ownerKey)continue;
           const key=diqaManagerPairKey(ownerKey,peerKey);
           if(!pairs.has(key))pairs.set(key,{key,people:[ownerKey,peerKey].sort(),messages:new Map(),latest:0});
           const pair=pairs.get(key);
@@ -3119,13 +3166,14 @@ nextDrivers[key] = {
       const list=document.getElementById('diqa-manager-convos-list');
       if(!list)return;
       if(!diqaIsOriginalManager()){list.replaceChildren();return;}
+      if(!diqaAdminVisible('messages')&&!diqaManagerReviewOpenKey)return;
       diqaManagerReviewPairs=diqaManagerReviewBuildPairs();
       if(!diqaManagerReviewPairs.length){
         list.innerHTML='<p class="small">ماكو محادثات بين أعضاء الفريق خلال آخر 48 ساعة.</p>';
       }else{
         list.innerHTML=diqaManagerReviewPairs.map(pair=>
           `<button class="diqa-manager-convos-person" type="button" data-manager-convo-key="${escapeHtml(pair.key)}">`+
-          `<span>💬 ${escapeHtml(diqaManagerReviewTitle(pair))}</span>`+
+          `<span>💬 ${escapeHtml(diqaManagerReviewTitle(pair))}<small style="display:block;color:#aabbd0;margin-top:4px">${pair.messages.length} رسالة</small></span>`+
           `<time>${diqaChatTime(pair.latest)}</time></button>`).join('');
       }
       if(diqaManagerReviewOpenKey)diqaManagerRenderReviewThread();
@@ -3167,6 +3215,8 @@ nextDrivers[key] = {
     function diqaManagerShowPanel(visible){
       const container=document.getElementById('diqa-manager-convos');
       if(container)container.classList.toggle('hidden',!visible);
+      const content=document.getElementById('diqa-manager-convos-content');
+      if(content)content.classList.toggle('hidden',!visible);
     }
     async function diqaManagerReviewCleanup(){
       if(!diqaIsOriginalManager()||diqaManagerReviewCleaning||
@@ -3204,12 +3254,17 @@ nextDrivers[key] = {
       diqaManagerReviewCb=snap=>{
         if(!diqaIsOriginalManager())return;
         diqaManagerReviewData=snap.val()||{};
+        const status=document.getElementById('diqa-manager-convos-status');
+        if(status)status.textContent='';
         diqaManagerRenderReview();
         diqaManagerReviewCleanup();
       };
+      const reviewStatus=document.getElementById('diqa-manager-convos-status');
+      if(reviewStatus)reviewStatus.textContent='جارٍ تحميل محادثات الفريق…';
       diqaManagerReviewRef.on('value',diqaManagerReviewCb,e=>{
         const status=document.getElementById('diqa-manager-convos-status');
-        if(status)status.textContent='⚠️ تعذّرت قراءة محادثات الفريق: '+e.message+'. يحتاج الحساب صلاحيات المدير في Firebase.';
+        if(status)status.textContent='⚠️ تعذّرت قراءة جميع محادثات الفريق: '+e.message+'. قد تظهر رسائلك الخاصة فقط. تحقق من صلاحيات المدير في Firebase.';
+        diqaManagerRenderReview();
       });
     }
     function diqaManagerReviewStop(){
@@ -3919,6 +3974,7 @@ nextDrivers[key] = {
       diqaChatInboxCallback=snap=>{
         diqaChatInbox=snap.val()||{};
         diqaChatHandleNewMessages();diqaRenderTeamPeople();
+        if(diqaIsOriginalManager())diqaManagerRenderReview();
         if(diqaChatPeerKey){diqaChatRenderThread();diqaChatMarkRead();}
         diqaChatCleanupExpired();
       };
@@ -4076,6 +4132,9 @@ nextDrivers[key] = {
     }
     function diqaLeaveRenderManager(){
       if(currentSessionRole!=='manager')return;
+      diqaAdminUpdateLeaveBadge();
+      diqaAdminRefreshHome();
+      if(!diqaAdminVisible('attendance'))return;
       const entries=diqaLeaveEntries(diqaLeaveManagerData);
       const pending=entries.filter(([,r])=>r.status==='pending'),decided=entries.filter(([,r])=>r.status!=='pending');
       diqaLeaveEl('diqa-leave-manager-count').textContent=pending.length?`(${pending.length} طلب جديد)`:'';
@@ -4360,6 +4419,67 @@ nextDrivers[key] = {
 // UI
     const loginCard = document.getElementById("login-card");
     const managerCard = document.getElementById("manager-card");
+
+    // DIQA ADMIN SECTIONS — shared data/services stay active, only visible views redraw.
+    let diqaAdminPage = 'home', diqaAdminClientMap = false, diqaAdminMapTiles = null;
+    const diqaAdminTitles = {home:'الرئيسية',map:'المتابعة المباشرة',orders:'الطلبات والحسابات',returns:'الرواجع',attendance:'الحضور والإجازات',clients:'الزبائن',team:'إدارة الفريق',messages:'الرسائل',settings:'إعدادات النظام'};
+    function diqaAdminIsManager(){return currentSessionRole==='manager'||currentSessionRole==='limited_manager';}
+    function diqaAdminVisible(page){return diqaAdminIsManager() && !managerCard.classList.contains('hidden') && diqaAdminPage===page;}
+    function diqaAdminMapVisible(){return diqaAdminVisible('map')||diqaAdminVisible('settings')||(diqaAdminVisible('clients')&&diqaAdminClientMap);}
+    function diqaAdminRefreshHome(){
+      if(!diqaAdminVisible('home'))return;
+      const entries=Object.values(ordersCache||{}).filter(Boolean), ids=Object.keys(driversMetaCache||{});
+      const values={orders:entries.length,delivered:entries.filter(o=>o.status==='delivered').length,active:entries.filter(o=>o.status==='registered'||o.status==='nearby').length,returns:entries.filter(isOrderReturnLike).length,online:ids.filter(id=>getDriverConnectionState(id,driversLocationsCache[id]).isOnline).length+' / '+ids.length,late:uniqueOrdersById(getDelayedOrdersList()).length,cash:document.getElementById('manager-uncollected-sum')?.textContent||'—',attendance:ids.filter(id=>{const a=attendanceCache[id];return a&&(a.checkInAt||normalizeSessions(a).some(s=>s.inAt));}).length,leave:currentSessionRole==='manager'?diqaLeaveEntries(diqaLeaveManagerData).filter(([,r])=>r.status==='pending').length:0};
+      // Same uncollected rules as existing accounting view; update the small total independently.
+      const sum=entries.filter(o=>o.status==='delivered'&&o.cashCollected!==true&&!isReplacementOrder(o)).reduce((n,o)=>n+(Number.isFinite(Number(o.deliveredCash))?Number(o.deliveredCash):0),0);
+      values.cash=formatIQD(sum);
+      for(const [k,v] of Object.entries(values)){const el=document.getElementById('diqa-admin-kpi-'+k);if(el&&el.textContent!==String(v))el.textContent=String(v);}
+    }
+    function diqaAdminUpdateLeaveBadge(){
+      const badge=document.getElementById('diqa-admin-leave-badge');if(!badge)return;
+      const count=currentSessionRole==='manager'?diqaLeaveEntries(diqaLeaveManagerData).filter(([,r])=>r.status==='pending').length:0;
+      badge.hidden=!count;badge.textContent=count?String(count):'';
+    }
+    function diqaAdminOpen(page,opts={}){
+      if(!diqaAdminIsManager()||!Object.prototype.hasOwnProperty.call(diqaAdminTitles,page))return;
+      if(page==='messages'&&currentSessionRole!=='manager')page='home';
+      if(page!==diqaAdminPage){
+        if(diqaAdminPage==='returns'){diqaReturnArchive=null;diqaReturnArchiveSeq++;}
+        if(diqaAdminPage==='clients'&&pickingClientLocation)stopPickClientLocation();
+        if(diqaAdminPage==='attendance'&&document.getElementById('diqa-monthly-att-manager').classList.contains('diqa-grid-expanded'))gridExpand(false);
+        diqaAdminClientMap=false;
+      }
+      diqaAdminPage=page;
+      if(page==='clients'&&opts.pick)diqaAdminClientMap=true;
+      managerCard.querySelectorAll('[data-admin-panel]').forEach(p=>p.hidden=p.dataset.adminPanel!==page);
+      managerCard.querySelectorAll('.diqa-admin-nav [data-admin-go]').forEach(b=>{b.hidden=b.dataset.adminGo==='messages'&&currentSessionRole!=='manager';b.setAttribute('aria-current',b.dataset.adminGo===page?'page':'false');});
+      managerCard.querySelectorAll('[data-admin-original]').forEach(b=>b.hidden=currentSessionRole!=='manager');
+      document.getElementById('diqa-admin-section-title').textContent=diqaAdminTitles[page];
+      const shared=document.getElementById('diqa-admin-map-shared');shared.hidden=!diqaAdminMapVisible();
+      if(!shared.hidden){
+        const host=managerCard.querySelector('[data-admin-panel="'+page+'"]');
+        if(shared.parentElement!==host){const stats=page==='map'?host.querySelector('.area-orders-box'):null;host.insertBefore(shared,stats||null);}
+        if(!map)initMap();
+        if(diqaAdminMapTiles&&!map.hasLayer(diqaAdminMapTiles))diqaAdminMapTiles.addTo(map);
+        requestAnimationFrame(()=>{if(map&&diqaAdminMapVisible()){map.invalidateSize({pan:false});updateDriverMarkers();updateOrdersOnManagerMap();layoutDriverCardsWithoutOverlap();}});
+      }
+      if(page==='home')diqaAdminRefreshHome();
+      if(page==='orders'){renderManagerOrdersList();renderManagerClientOrdersByClient();renderManagerDriverBreakdown();if(allDriversFeesBox&&allDriversFeesBox.style.display!=='none')renderAllDriversFeesBox();}
+      if(page==='returns'){renderManagerReturnedAll();if(document.getElementById('diqa-return-audit-scope').value==='all')diqaLoadReturnArchive();}
+      if(page==='map')renderAreaOrdersSummary();
+      if(page==='team'){renderDriversList();renderEmployeesList();}
+      if(page==='attendance'){renderManagerAttendanceList();if(canSeeEmployeesAttendanceSection()){renderManagerEmployeesAttendanceList();diqaLeaveRenderManager();if(!diqaGrid.opened)gridOpen();else if(diqaGrid.ready&&!diqaGrid.editing&&!diqaGrid.busy)gridRender();}}
+      if(page==='messages'&&diqaIsOriginalManager()){
+        diqaManagerShowPanel(true);
+        if(!diqaManagerReviewRef)diqaManagerReviewStart();
+        diqaManagerRenderReview();
+      }
+      diqaAdminUpdateLeaveBadge();
+      if(opts.scroll)document.getElementById('diqa-admin-section-title').scrollIntoView({block:'start',behavior:'auto'});
+    }
+    managerCard.addEventListener('click',e=>{const b=e.target.closest('[data-admin-go]');if(b&&!b.hidden)diqaAdminOpen(b.dataset.adminGo,{scroll:true});});
+    window.diqaAdminOpen=diqaAdminOpen;
+
     const driverCard = document.getElementById("driver-card");
     const employeeCard = document.getElementById("employee-card");
 
@@ -4996,7 +5116,7 @@ nextDrivers[key] = {
     function getReturnKindKey(order){
       const o = order || {};
       const explicit = String(o.returnType || '').trim();
-      if (explicit === 'legacy_return' || explicit === 'delivery_return' || explicit === 'replacement') return explicit;
+      if (explicit === 'legacy_return' || explicit === 'delivery_return' || explicit === 'partial_return' || explicit === 'replacement') return explicit;
       if (String(o.type || '').trim() === 'legacy_return') return 'legacy_return';
       if (String(o.returnReason || '').trim() === 'استبدال') return 'replacement';
       return 'delivery_return';
@@ -5006,7 +5126,8 @@ nextDrivers[key] = {
       const key = getReturnKindKey(order);
       if (key === 'legacy_return') return 'راجع سابق';
       if (key === 'replacement') return 'استبدال';
-      return 'راجع طلب اليوم';
+      if (key === 'partial_return') return 'راجع ضمني';
+      return 'راجع كامل';
     }
 
     function isReplacementOrder(order){
@@ -5018,7 +5139,7 @@ nextDrivers[key] = {
     function isOrderReturnLike(order){
       const o = order || {};
       if (String(o.status || '').trim() === 'returned') return true;
-      if (getReturnKindKey(o) === 'replacement') return true;
+      if (o.status === 'delivered' && ['replacement','partial_return'].includes(getReturnKindKey(o))) return true;
       return false;
     }
 
@@ -7122,6 +7243,8 @@ const renderManagerEmployeesAttendanceList = window.renderManagerEmployeesAttend
     setTimeout(()=>subscribeEmpAttendanceFor(dateKey), 0);
   }
 
+  diqaAdminRefreshHome();
+      if (!diqaAdminVisible("attendance")) return;
   const entries = Object.entries(empAttendanceCache || {}).map(([id, a]) => ({ id, ...(a||{}) }));
   const allEmps = Object.entries(employeesMetaCache || {}).map(([id, meta]) => ({
     id,
@@ -7250,6 +7373,8 @@ function renderDriverAttendanceBox(tickOnly=false){
         if (!attendanceSubInProgress) setTimeout(()=>subscribeAttendanceFor(dateKey), 0);
       }
 
+      diqaAdminRefreshHome();
+      if (!diqaAdminVisible("attendance")) return;
       const filterDriver = getManagerSelectedDriverId();
       const entries = Object.entries(attendanceCache || {})
         .map(([id, a]) => ({ id, ...(a||{}) }))
@@ -7589,7 +7714,9 @@ function bindClientPickOnMap() {
     pickClientOnMapBtn.addEventListener("click", () => {
       // يعمل فقط إذا الأدمن داخل
       if (managerCard && managerCard.classList.contains("hidden")) return;
+      diqaAdminOpen("clients",{pick:true});
       startPickClientLocation();
+      requestAnimationFrame(()=>document.getElementById("map").scrollIntoView({block:"center",behavior:"smooth"}));
     });
   }
 
@@ -8235,10 +8362,11 @@ function initMap() {
         map.createPane('diqaDriversTopPane');
         map.getPane('diqaDriversTopPane').style.zIndex = '750';
       }
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      diqaAdminMapTiles=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: "&copy; OpenStreetMap"
-      }).addTo(map);
+      });
+      if(diqaAdminMapVisible())diqaAdminMapTiles.addTo(map);
 
       // =========================
       // ✅ موقع الشركة + المدى
@@ -8728,6 +8856,21 @@ function initMap() {
       if (!Number.isFinite(n)) return 'الموقع غير متوفر';
       if (n < 1000) return `${Math.round(n)} م`;
       return `${(n / 1000).toFixed(2)} كم`;
+    }
+
+    const diqaReturnCategories=['شاشة','بطارية','بورد شحن','فلات','ظهر','شاصي','كاميرا','عدسة','سبيكر','شاحن','كيبل','سماعة','باوربانك','كفر','أخرى'];
+    function diqaReturnItems(o){return Array.isArray(o?.returnItems)?o.returnItems.filter(x=>x&&x.category&&x.model):Object.values(o?.returnItems||{}).filter(x=>x&&x.category&&x.model);}
+    function diqaReturnItemsText(o){return diqaReturnItems(o).map(x=>`${x.category} ${x.model} ×${x.quantity}`).join('، ');}
+    function diqaOpenReturnItems(existing=[],amount=null,reason=''){
+      return new Promise(resolve=>{
+        const el=document.createElement('div');el.className='legacy-return-modal-backdrop';
+        el.innerHTML=`<div class="legacy-return-modal" role="dialog" aria-modal="true" aria-label="تفاصيل القطع الراجعة"><div class="legacy-return-modal-head"><h3>تفاصيل القطع الراجعة</h3><button type="button" class="secondary dr-cancel">إلغاء</button></div><div class="legacy-return-modal-body"><div class="dr-items"></div><button type="button" class="secondary dr-add">+ إضافة قطعة</button><label>إجمالي مبلغ القطع الراجعة (اختياري، بالدينار)</label><input class="dr-amount" inputmode="numeric" placeholder="اتركه فارغاً إذا غير معروف"><label>سبب الراجع (اختياري)</label><textarea class="dr-reason" rows="2"></textarea><button type="button" class="dr-save">حفظ تفاصيل الراجع</button></div></div>`;
+        document.body.appendChild(el);const host=el.querySelector('.dr-items');el.querySelector('.dr-amount').value=amount??'';el.querySelector('.dr-reason').value=reason||'';
+        function add(x={}){const row=document.createElement('div');row.style.cssText='border:1px solid #64748b;border-radius:8px;padding:8px;margin:8px 0';row.innerHTML=`<label>نوع القطعة</label><select class="dr-category">${diqaReturnCategories.map(c=>`<option>${escapeHtml(c)}</option>`).join('')}</select><label>اسم القطعة / الموديل</label><input class="dr-model" maxlength="160" placeholder="مثال: iPhone 13 Pro Max أو FONENG UK33"><label>العدد</label><input class="dr-qty" type="number" min="1" max="999" value="1"><button type="button" class="danger dr-remove">حذف القطعة</button>`;row.querySelector('.dr-category').value=diqaReturnCategories.includes(x.category)?x.category:'أخرى';if(!x.category)row.querySelector('.dr-category').value='شاشة';row.querySelector('.dr-model').value=x.model||'';row.querySelector('.dr-qty').value=x.quantity||1;row.querySelector('.dr-remove').onclick=()=>{if(host.children.length>1)row.remove();};host.appendChild(row);}
+        const finish=x=>{document.removeEventListener('keydown',esc);el.remove();resolve(x);};const esc=e=>{if(e.key==='Escape')finish(null);};document.addEventListener('keydown',esc);
+        (existing.length?existing:[{}]).forEach(add);el.querySelector('.dr-add').onclick=()=>{if(host.children.length<50)add();};el.querySelector('.dr-cancel').onclick=()=>finish(null);
+        el.querySelector('.dr-save').onclick=()=>{const items=Array.from(host.children).map(r=>({category:r.querySelector('.dr-category').value,model:r.querySelector('.dr-model').value.trim(),quantity:Number(r.querySelector('.dr-qty').value)}));if(items.some(x=>!x.model||!Number.isInteger(x.quantity)||x.quantity<1||x.quantity>999)){alert('أدخل الموديل والعدد الصحيح لكل قطعة.');return;}const raw=el.querySelector('.dr-amount').value.trim(),v=raw?diqaReturnParsePrompt(raw):null;if(raw&&v===null){alert('المبلغ غير صحيح.');return;}finish({items,amount:v,reason:el.querySelector('.dr-reason').value.trim()});};
+      });
     }
 
     function openLegacyReturnDialog(){
@@ -9528,6 +9671,7 @@ function subscribeEmployees(){
     }
 
     function renderAreaOrdersSummary(){
+      if (!diqaAdminVisible("map")) return;
       if (!areaOrdersSummary) return;
 
       const rows = getAreaOrdersStats();
@@ -9586,6 +9730,7 @@ function subscribeEmployees(){
       renderEmployeeReturnedAllIfAllowed();
       renderAreaOrdersSummary();
       diqaRefreshSelectedTrip();
+      diqaAdminRefreshHome();
     }
 
     // =========================
@@ -9605,7 +9750,7 @@ function subscribeEmployees(){
     }
 
     function updateOrdersOnManagerMap(onlyOrderIds=null){
-      if (!map) return;
+      if (!map || !diqaAdminMapVisible()) return;
 
       (onlyOrderIds || Object.keys(orderLayersManager)).forEach(orderId=>{
         if (!ordersCache[orderId]) {
@@ -9842,6 +9987,8 @@ function subscribeEmployees(){
 
       const chosen = await openLegacyReturnDialog();
       if (!chosen) return;
+      const details = await diqaOpenReturnItems([],null,chosen.reason);
+      if (!details) return;
 
       let clientId = chosen.clientId || null;
       let clientName = String(chosen.clientName || '').trim();
@@ -9879,7 +10026,9 @@ function subscribeEmployees(){
         lat: (typeof lat === "number" ? lat : null),
         lng: (typeof lng === "number" ? lng : null),
         status: "returned",
-        returnReason: String(chosen.reason || '').trim() || null,
+        returnReason: details.reason || null,
+        returnItems: details.items,
+        returnDeclaredAmount: details.amount,
         returnedAt: SERVER_TS,
         cashCollected: false,
         createdAt: SERVER_TS,
@@ -9997,24 +10146,27 @@ function subscribeEmployees(){
       }
 
       const choice = prompt(
-        "اكتب رقم الخيار:\n1) تم التسليم\n2) الطلب راجع (هذا الطلب)\n3) استبدال",
+        "اكتب رقم الخيار:\n1) تم التسليم\n2) الطلب راجع (هذا الطلب)\n3) استبدال\n4) تسليم مع راجع ضمني",
         "1"
       );
       if (!choice) return;
 
-      if (String(choice).trim() === "1") {
+      if (["1","4"].includes(String(choice).trim())) {
         if (!canDeliverHere && liveOrder.status !== "nearby") {
           alert(`أنت بعيد عن الزبون حالياً (${Math.round(distanceMeters)}م). يسمح بالتسليم ضمن ${DELIVERY_ALLOWED_METERS}م.`);
           return;
         }
 
+        const partial=String(choice).trim()==='4';
+        const rd=partial?await diqaOpenReturnItems(diqaReturnItems(liveOrder),liveOrder.returnDeclaredAmount??null,liveOrder.returnReason||''):null;
+        if(partial&&!rd)return;
         let amountStr;
         const suggested = (liveOrder && liveOrder.adminInvoiceAmount != null) ? Number(liveOrder.adminInvoiceAmount) : null;
         const hint = (suggested != null) ? `\n(مبلغ مقترح من الأدمن: ${formatIQD(suggested)})` : "";
-        amountStr = prompt("اكتب مبلغ الاستلام (إجباري حتى لو 0):" + hint, (suggested != null ? String(suggested) : "0"));
+        amountStr = prompt(partial ? "اكتب مبلغ الاستلام الفعلي بعد الراجع (إجباري حتى لو 0):" : "اكتب مبلغ الاستلام (إجباري حتى لو 0):" + hint, partial ? "" : (suggested != null ? String(suggested) : "0"));
         if (amountStr == null) return;
 
-        const amount = parseIQD(amountStr);
+        const amount = partial ? diqaReturnParsePrompt(amountStr) : parseIQD(amountStr);
 
         if (amount == null || !Number.isFinite(amount)) {
           alert("المبلغ غير صحيح.");
@@ -10023,6 +10175,7 @@ function subscribeEmployees(){
 
         await db.ref(`orders/${ordersWorkDate}/${orderId}`).update({
           status: "delivered",
+          ...(partial?{returnType:'partial_return',returnItems:rd.items,returnDeclaredAmount:rd.amount,returnReason:rd.reason||null,returnedAt:SERVER_TS,returnAuditV2:null}: (liveOrder.status==='delivered'&&isOrderReturnLike(liveOrder)?{}:{returnType:null,returnItems:null,returnDeclaredAmount:null,returnReason:null,returnedAt:null,returnAuditV2:null})),
           nearbyAt: liveOrder.nearbyAt || SERVER_TS,
           deliveredCash: amount,
           deliveredAt: SERVER_TS,
@@ -10035,16 +10188,18 @@ function subscribeEmployees(){
           ...buildAuditFields("lastEditedBy")
         });
 
-        alert("تم تسجيل (تم التسليم) ✅");
+        alert(partial?"تم التسليم وتسجيل الراجع الضمني ✅":"تم تسجيل (تم التسليم) ✅");
       } else if (String(choice).trim() === "2") {
         if (!canDeliverHere && liveOrder.status !== "nearby") {
           alert(`أنت بعيد عن الزبون حالياً (${Math.round(distanceMeters)}م). يسمح بتحديث الطلب ضمن ${DELIVERY_ALLOWED_METERS}م.`);
           return;
         }
         const reason = prompt("سبب الرجوع (مهم حتى يظهر للأدمن):", "");
+        if(reason===null)return;
         await db.ref(`orders/${ordersWorkDate}/${orderId}`).update({
           status: "returned",
           returnType: "delivery_return",
+          returnItems:null,returnDeclaredAmount:null,returnAuditV2:null,deliveredCash:null,deliveredAt:null,
           returnedAt: SERVER_TS,
           returnReason: (reason || "").trim() || null,
           cashCollected: false,
@@ -10064,6 +10219,7 @@ function subscribeEmployees(){
           return;
         }
 
+        const rd=await diqaOpenReturnItems();if(!rd)return;
         await db.ref(`orders/${ordersWorkDate}/${orderId}`).update({
           // ✅ الاستبدال = تسليم قطعة بدل قطعة بدون مبلغ
           // ✅ يبقى محسوب كطلب توصيل واحد فقط، وليس راجعاً إضافياً للأجور
@@ -10076,6 +10232,7 @@ function subscribeEmployees(){
           returnedAt: SERVER_TS,
           returnReason: "استبدال",
           returnType: "replacement",
+          returnItems:rd.items,returnDeclaredAmount:0,returnAuditV2:null,
 
           // ✅ لا يوجد مبلغ تحصيل بالاستبدال، لذلك لا يظهر ضمن مبالغ المندوب
           cashCollected: true,
@@ -10229,8 +10386,7 @@ function subscribeEmployees(){
         patch.status = "delivered";
         patch.deliveredCash = deliveredCash;
         if (!o.deliveredAt || String(o.status || "") !== "delivered") patch.deliveredAt = SERVER_TS;
-        patch.returnReason = null;
-        patch.returnedAt = null;
+        if(!(o.status==='delivered'&&isOrderReturnLike(o))){patch.returnReason=null;patch.returnedAt=null;patch.returnType=null;patch.returnItems=null;patch.returnDeclaredAmount=null;patch.returnAuditV2=null;}
 
         const isCollected = (nextValue === "delivered_collected");
         patch.cashCollected = isCollected;
@@ -10249,6 +10405,7 @@ function subscribeEmployees(){
         if (reasonInput == null) return;
 
         patch.status = "returned";
+        if(o.status!=='returned'){patch.returnType='delivery_return';patch.returnItems=null;patch.returnDeclaredAmount=null;patch.returnAuditV2=null;}
         patch.returnReason = String(reasonInput || "").trim() || null;
         if (!o.returnedAt || String(o.status || "") !== "returned") patch.returnedAt = SERVER_TS;
         patch.cashCollected = false;
@@ -10271,8 +10428,7 @@ function subscribeEmployees(){
         patch.cashCollectedFromPage = null;
         patch.deliveredCash = null;
         patch.deliveredAt = null;
-        patch.returnReason = null;
-        patch.returnedAt = null;
+        patch.returnReason=null;patch.returnedAt=null;patch.returnType=null;patch.returnItems=null;patch.returnDeclaredAmount=null;patch.returnAuditV2=null;
       }
 
       await db.ref(`orders/${ordersWorkDate}/${orderId}`).update(patch);
@@ -10326,8 +10482,7 @@ function subscribeEmployees(){
         patch.status = "delivered";
         patch.deliveredCash = deliveredCash;
         patch.deliveredAt = (o && o.deliveredAt && String(o.status || '') === 'delivered') ? o.deliveredAt : SERVER_TS;
-        patch.returnReason = null;
-        patch.returnedAt = null;
+        if(!(o.status==='delivered'&&isOrderReturnLike(o))){patch.returnReason=null;patch.returnedAt=null;patch.returnType=null;patch.returnItems=null;patch.returnDeclaredAmount=null;patch.returnAuditV2=null;}
         const isCollected = (form.statusValue === "delivered_collected");
         patch.cashCollected = isCollected;
         patch.cashCollectedAt = isCollected ? (o && o.cashCollectedAt ? o.cashCollectedAt : SERVER_TS) : null;
@@ -10342,6 +10497,7 @@ function subscribeEmployees(){
         }
       } else if (form.statusValue === "returned") {
         patch.status = "returned";
+        if(o.status!=='returned'){patch.returnType='delivery_return';patch.returnItems=null;patch.returnDeclaredAmount=null;patch.returnAuditV2=null;}
         patch.returnReason = (o && o.returnReason) ? o.returnReason : null;
         patch.returnedAt = (o && o.returnedAt && String(o.status || '') === 'returned') ? o.returnedAt : SERVER_TS;
         patch.cashCollected = false;
@@ -10364,8 +10520,7 @@ function subscribeEmployees(){
         patch.cashCollectedFromPage = null;
         patch.deliveredCash = null;
         patch.deliveredAt = null;
-        patch.returnReason = null;
-        patch.returnedAt = null;
+        patch.returnReason=null;patch.returnedAt=null;patch.returnType=null;patch.returnItems=null;patch.returnDeclaredAmount=null;patch.returnAuditV2=null;
         if (patch.status === 'nearby' && !(o && o.nearbyAt)) patch.nearbyAt = SERVER_TS;
       }
 
@@ -10403,8 +10558,6 @@ function subscribeEmployees(){
         status: 'delivered',
         deliveredCash: amount,
         deliveredAt: o.deliveredAt || SERVER_TS,
-        returnReason: null,
-        returnedAt: null,
         ...buildAuditFields('lastEditedBy')
       };
       await db.ref(`orders/${ordersWorkDate}/${orderId}`).update(patch);
@@ -10612,12 +10765,12 @@ function subscribeEmployees(){
           patch.cashCollectedFromPage = null;
         }
 
-        patch.returnReason = null;
-        patch.returnedAt = null;
+        if(!(o.status==='delivered'&&isOrderReturnLike(o))){patch.returnReason=null;patch.returnedAt=null;patch.returnType=null;patch.returnItems=null;patch.returnDeclaredAmount=null;patch.returnAuditV2=null;}
       } else if (nextStatus === "returned") {
         const reasonInput = prompt("سبب الراجع:", o.returnReason || "");
         if (reasonInput == null) return;
 
+        if(o.status!=='returned'){patch.returnType='delivery_return';patch.returnItems=null;patch.returnDeclaredAmount=null;patch.returnAuditV2=null;}
         patch.returnReason = String(reasonInput || "").trim() || null;
         if (!o.returnedAt || currentStatus !== "returned") patch.returnedAt = SERVER_TS;
         patch.cashCollected = false;
@@ -10640,8 +10793,7 @@ function subscribeEmployees(){
         patch.cashCollectedFromPage = null;
         patch.deliveredCash = null;
         patch.deliveredAt = null;
-        patch.returnReason = null;
-        patch.returnedAt = null;
+        patch.returnReason=null;patch.returnedAt=null;patch.returnType=null;patch.returnItems=null;patch.returnDeclaredAmount=null;patch.returnAuditV2=null;
       }
 
       await db.ref(`orders/${ordersWorkDate}/${orderId}`).update(patch);
@@ -10781,6 +10933,7 @@ function subscribeEmployees(){
     }
 
     function renderManagerOrdersList(){
+      if (!diqaAdminVisible("orders")) return;
       if (!managerOrdersList) return;
 
       const filterDriver = getManagerSelectedDriverId();
@@ -11396,6 +11549,7 @@ function subscribeEmployees(){
     }
 
     function renderManagerDriverBreakdown(){
+      if (!diqaAdminVisible("orders")) return;
       if (!managerDriverBreakdownList) return;
 
       const focusSnapshot = getBreakdownFocusSnapshot();
@@ -11523,6 +11677,7 @@ function subscribeEmployees(){
             details = `📝 مسجّل <div class="small">أولوية: ${pr ? pr : "-"}</div><div class="small">وقت التسجيل: ${escapeHtml(formatTime(o.createdAt || ""))}</div>`;
           }
 
+          details += diqaReturnDetailsHtml(o);
           const actorHtml = describeOrderDataActor(o);
           const quickValue = getManagerBreakdownQuickStatusValue(o);
           const feeInfo = deliveryFeeSummary.rowFeeMap[String(o.id || '')] || null;
@@ -11847,6 +12002,7 @@ function subscribeEmployees(){
           detailsHtml = `📝 مسجّل <div class="small">أولوية: ${pr ? pr : "-"}</div><div class="small">وقت التسجيل: ${escapeHtml(formatTime(o.createdAt || ""))}</div>`;
         }
 
+        detailsHtml += diqaReturnDetailsHtml(o);
         const feeInfo = deliveryFeeSummary.rowFeeMap[String(o.id || '')] || null;
         if (feeInfo){
           detailsHtml += feeInfo.isInternal
@@ -12549,7 +12705,7 @@ function subscribeEmployees(){
     }
     function gridTryRender(){
       const g=diqaGrid;g.ready=g.archiveLoaded&&g.overridesLoaded&&g.metaLoaded;
-      if(g.ready){gridRender();if(!g.editing&&!g.busy)gridStatus('السجل جاهز — إضافة الجمعة +6 ساعات لجميع الموظفين والمندوبين الصباحيين الحاضرين فقط، بحد أقصى 13:00.');}
+      if(g.ready&&diqaAdminVisible('attendance')){gridRender();if(!g.editing&&!g.busy)gridStatus('السجل جاهز — إضافة الجمعة +6 ساعات لجميع الموظفين والمندوبين الصباحيين الحاضرين فقط، بحد أقصى 13:00.');}
       gridSetButtons();
     }
     async function gridLoad(){
@@ -13039,7 +13195,7 @@ function subscribeEmployees(){
       runAutoAttendanceDailyDownload();
       autoAttendanceDownloadTimer = setInterval(runAutoAttendanceDailyDownload, AUTO_ATTENDANCE_DOWNLOAD_CHECK_MS);
       diqaMonthlyStart();
-      if(gridManager())gridOpen();
+      if(gridManager()&&diqaAdminVisible('attendance'))gridOpen();
     }
 
     // نفحص الأيام غير المحفوظة عند العودة للتبويب أو عودة الاتصال، بشرط بقاء الجلسة مسموحة.
@@ -13054,74 +13210,51 @@ function subscribeEmployees(){
 
 
 
-    // ✅ (4) قائمة كاملة للطلبات الراجعة لكل المندوبين: تظهر السبب + اسم المندوب
+    // DIQA: independent return review; never changes collection or delivery fees.
+    function diqaReturnAmount(v){return typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?v:null;}
+    function diqaReturnParsePrompt(value){const v=String(value).trim().replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)));if(!/^[0-9]+(?:[,٬ ][0-9]{3})*$/.test(v))return null;return diqaReturnAmount(Number(v.replace(/[,٬ ]/g,'')));}
+    function diqaReturnInvoice(o){return diqaReturnAmount(o.adminInvoiceAmount)??diqaReturnAmount(o.invoiceAmount);}
+    function diqaReturnAuditIdentity(o){return JSON.stringify([o.status,getReturnKindKey(o),tsToMs(o.returnedAt||o.deliveredAt||o.createdAt||0),o.clientId||o.clientName||'',o.assignedDriverId||'',diqaReturnItems(o).map(x=>[x.category,x.model,Number(x.quantity)]),o.returnDeclaredAmount??null,getReturnKindKey(o)==='delivery_return'?diqaReturnInvoice(o):null]);}
+    function diqaReturnAuditRecord(o){const r=o?.returnAuditV2;return r&&r.identity===diqaReturnAuditIdentity(o)?r:{};}
+    function diqaReturnEffectiveAmount(o){const k=getReturnKindKey(o);if(k==='replacement')return 0;const invoice=k==='delivery_return'?diqaReturnInvoice(o):null;if(invoice!==null)return invoice;return diqaReturnAmount(diqaReturnAuditRecord(o).amount)??diqaReturnAmount(o.returnDeclaredAmount)??(o.returnReconciliation?.identity===[String(o.status||''),getReturnKindKey(o),tsToMs(o.returnedAt||o.deliveredAt||o.createdAt||0)].join('|')?diqaReturnAmount(o.returnReconciliation.returnAmount):null);}
+    function diqaReturnAuditState(o){const a=diqaReturnEffectiveAmount(o);return a===null?'missing':diqaReturnAuditRecord(o).checked===true?'matched':'pending';}
+    function diqaReturnDetailsHtml(o){if(!isOrderReturnLike(o))return '';const a=diqaReturnEffectiveAmount(o),k=getReturnKindKey(o),items=diqaReturnItemsText(o);return `<div style="margin-top:4px;font-weight:bold;color:${k==='delivery_return'?'#b91c1c':k==='partial_return'?'#b45309':'#2563eb'}">↩ ${escapeHtml(getReturnKindLabel(o))}${a===null?' — مبلغ غير محدد':' — '+escapeHtml(formatIQD(a))}</div>${items?`<div class="small">${escapeHtml(items)}</div>`:''}<div class="small">${diqaReturnAuditState(o)==='matched'?'✓ تم التدقيق':'لم يدقق'}</div>`;}
+    let diqaReturnArchive=null,diqaReturnArchiveSeq=0,diqaReturnVisibleRows=[];
+    async function diqaLoadReturnArchive(){const seq=++diqaReturnArchiveSeq,st=document.getElementById('diqa-return-audit-load-status');st.textContent='جاري قراءة التواريخ المحفوظة…';try{const snap=await db.ref('orders').once('value');if(seq!==diqaReturnArchiveSeq||!diqaAdminVisible('returns'))return;const rows=[];snap.forEach(day=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(day.key))return;day.forEach(child=>{const o=child.val();if(o&&isOrderReturnLike(o))rows.push({...o,id:child.key,_returnDate:day.key});});});diqaReturnArchive=rows;st.textContent='تم تحميل التواريخ المحفوظة. اضغط تحديث لقراءة التغييرات القديمة.';renderManagerReturnedAll();}catch(e){if(seq===diqaReturnArchiveSeq){diqaReturnArchive=null;st.textContent='تعذّر قراءة التواريخ: '+e.message;renderManagerReturnedAll();}}}
+    async function diqaSaveReturnReview(o,amount,checked){if(currentSessionRole!=='manager'||!diqaAdminVisible('returns'))return;const date=o._returnDate||ordersWorkDate,identity=diqaReturnAuditIdentity(o),old=diqaReturnAuditRecord(o),revision=Number(old.revision)||0;const actor=getCurrentActorInfo();try{const result=await db.ref(`orders/${date}/${o.id}`).transaction(cur=>{if(currentSessionRole!=='manager'||!cur||!isOrderReturnLike(cur)||diqaReturnAuditIdentity(cur)!==identity||(Number(diqaReturnAuditRecord(cur).revision)||0)!==revision)return;const prev=diqaReturnAuditRecord(cur);const history=Array.isArray(prev.history)?prev.history.slice(-19):[];if(revision){const {history:ignore,...p}=prev;history.push(p);}cur.returnAuditV2={identity,amount,checked,revision:revision+1,updatedAt:SERVER_TS,updatedByName:actor.actorName,history};return cur;},undefined,false);if(!result.committed){alert('تغير الراجع، أعد تحميل الكشف وحاول مجدداً.');return;}if(diqaReturnArchive){const updated=result.snapshot.val();diqaReturnArchive=diqaReturnArchive.map(x=>x.id===o.id&&x._returnDate===date?{...updated,id:o.id,_returnDate:date}:x);}renderManagerReturnedAll();}catch(e){alert('تعذر الحفظ: '+e.message);}}
+    async function diqaEditReturnAudit(o){const k=getReturnKindKey(o);if(k==='replacement'||(k==='delivery_return'&&diqaReturnInvoice(o)!==null))return;const raw=prompt('مبلغ الراجع بالدينار العراقي (0 إذا كان دون مبلغ):',diqaReturnEffectiveAmount(o)??'');if(raw===null)return;const a=diqaReturnParsePrompt(raw);if(a===null){alert('أدخل مبلغاً صحيحاً.');return;}await diqaSaveReturnReview(o,a,false);}
     function renderManagerReturnedAll(){
-      if (!managerReturnedAllList) return;
-
-      const filterDriver = getManagerSelectedDriverId();
-
-      const list = Object.entries(ordersCache || {})
-        .map(([id,o])=>({id, ...o}))
-        .filter(isOrderReturnLike)
-        .filter(x => !filterDriver || x.assignedDriverId === filterDriver)
-        .sort((a,b)=>getOrderReturnedSortMs(b)-getOrderReturnedSortMs(a));
-
-      managerReturnedAllList.innerHTML = "";
-      if (!list.length){
-        managerReturnedAllList.innerHTML = `<div class="small">لا يوجد طلبات راجعة.</div>`;
-        return;
-      }
-
-      list.forEach(x=>{
-        const item = document.createElement("div");
-        item.className = "list-item";
-
-        const left = document.createElement("div");
-        const right = document.createElement("div");
-
-        const title = document.createElement("strong");
-        title.textContent = x.clientName || "زبون";
-
-        const meta = document.createElement("div");
-        meta.className = "small";
-
-        const drv = x.assignedDriverName || driverNameById(x.assignedDriverId);
-        const reason = x.returnReason ? x.returnReason : "-";
-        const returnLabel = getReturnKindLabel(x);
-
-        meta.textContent = `مندوب: ${drv} | النوع: ${returnLabel} | سبب: ${reason} | ${formatTime(x.returnedAt)}`;
-
-        left.appendChild(title);
-        left.appendChild(meta);
-
-        if (typeof x.lat === "number" && typeof x.lng === "number") {
-          const go = document.createElement("button");
-          go.textContent = "اتجاه";
-          go.className = "secondary";
-          go.onclick = ()=>openInGoogleMaps(x.lat, x.lng);
-          right.appendChild(go);
-        }
-
-        const edit = document.createElement("button");
-        edit.textContent = "تعديل";
-        edit.className = "secondary";
-        edit.onclick = ()=>managerEditOrder(x.id);
-        right.appendChild(edit);
-
-        const del = document.createElement("button");
-        del.textContent = "حذف";
-        del.className = "danger";
-        del.onclick = ()=>managerDeleteOrder(x.id);
-        right.appendChild(del);
-
-        item.appendChild(left);
-        item.appendChild(right);
-        managerReturnedAllList.appendChild(item);
-      });
+      if(!diqaAdminVisible('returns')||!managerReturnedAllList)return;
+      const scope=document.getElementById('diqa-return-audit-scope').value,filter=document.getElementById('diqa-return-audit-filter').value,q=document.getElementById('diqa-return-audit-search').value.trim().toLowerCase(),driver=getManagerSelectedDriverId();
+      const live=Object.entries(ordersCache||{}).map(([id,o])=>({...o,id,_returnDate:ordersWorkDate})).filter(isOrderReturnLike);
+      const source=scope==='all'?[...(diqaReturnArchive||[]).filter(o=>o._returnDate!==ordersWorkDate),...live]:live;
+      const list=source.filter(o=>!driver||String(o.assignedDriverId)===String(driver)).sort((a,b)=>getOrderReturnedSortMs(b)-getOrderReturnedSortMs(a));
+      let total=0,done=0,missing=0,checkedCount=0;list.forEach(o=>{const a=diqaReturnEffectiveAmount(o),st=diqaReturnAuditState(o);if(a===null)missing++;else{total+=a;if(st==='matched'){done+=a;checkedCount++;}}});
+      document.getElementById('diqa-return-audit-summary').innerHTML=`<strong>كشف الرواجع — ${scope==='all'?(diqaReturnArchive===null?'اليوم المختار فقط — التواريخ لم تُحمّل بعد':'كل التواريخ المحفوظة'):escapeHtml(ordersWorkDate||'')}</strong><div>عدد الرواجع: ${list.length} | إجمالي المبالغ المحددة: <b>${formatIQD(total)}</b> | مدقق: ${formatIQD(done)} | متبقي: ${formatIQD(total-done)}</div><div class="small">تم تدقيق ${checkedCount} من ${list.length} | بدون مبلغ: ${missing}</div>`;
+      const visible=list.filter(o=>(filter==='all'||filter===diqaReturnAuditState(o)||(filter==='pending'&&diqaReturnAuditState(o)!=='matched')||filter===getReturnKindKey(o))&&`${o.clientName||''} ${o.assignedDriverName||driverNameById(o.assignedDriverId)} ${diqaReturnItemsText(o)} ${o.returnReason||''}`.toLowerCase().includes(q));diqaReturnVisibleRows=visible;
+      const canEdit=currentSessionRole==='manager';managerReturnedAllList.innerHTML=`<div style="overflow:auto"><table class="report-table" style="min-width:850px"><thead><tr><th>التاريخ / الوقت</th><th>الزبون</th><th>المندوب</th><th>نوع الراجع</th><th>القطع / السبب</th><th>مبلغ الراجع</th><th>التدقيق</th></tr></thead><tbody></tbody></table></div>`;
+      const body=managerReturnedAllList.querySelector('tbody');if(!visible.length){body.innerHTML='<tr><td colspan="7">لا توجد رواجع ضمن الفلتر.</td></tr>';return;}
+      visible.forEach(o=>{const tr=document.createElement('tr'),a=diqaReturnEffectiveAmount(o),state=diqaReturnAuditState(o),kind=getReturnKindKey(o),audit=diqaReturnAuditRecord(o);tr.innerHTML=`<td>${escapeHtml(o._returnDate||'')}<div class="small">${escapeHtml(formatTime(o.returnedAt||o.deliveredAt||o.createdAt))}</div></td><td>${escapeHtml(o.clientName||'—')}</td><td>${escapeHtml(o.assignedDriverName||driverNameById(o.assignedDriverId)||'—')}</td><td>${escapeHtml(getReturnKindLabel(o))}</td><td>${escapeHtml(diqaReturnItemsText(o)|| (kind==='delivery_return'?'كامل الطلب':'تفاصيل غير مسجلة'))}<div class="small">${escapeHtml(o.returnReason||'')}</div></td><td>${a===null?'غير محدد':escapeHtml(formatIQD(a))}</td><td>${state==='matched'?'✓ تم التدقيق':'لم يدقق'}${audit.updatedByName?`<div class="small">${escapeHtml(audit.updatedByName)} ${escapeHtml(formatTime(audit.updatedAt))}</div>`:''}</td>`;
+        if(canEdit){if(kind!=='replacement'&&!(kind==='delivery_return'&&diqaReturnInvoice(o)!==null)){const btn=document.createElement('button');btn.className='secondary';btn.textContent='تعديل المبلغ';btn.onclick=()=>diqaEditReturnAudit(o);tr.cells[5].appendChild(btn);}const check=document.createElement('input');check.type='checkbox';check.checked=state==='matched';check.disabled=a===null;check.title='تمت المطابقة مع نظام المبيعات';check.onchange=()=>{const target=check.checked;check.checked=!target;diqaSaveReturnReview(o,a,target);};tr.cells[6].prepend(check);}
+        body.appendChild(tr);});
     }
+    document.getElementById('diqa-return-audit-filter').addEventListener('change',renderManagerReturnedAll);
+    document.getElementById('diqa-return-audit-search').addEventListener('input',renderManagerReturnedAll);
+    document.getElementById('diqa-return-audit-scope').addEventListener('change',()=>{renderManagerReturnedAll();if(document.getElementById('diqa-return-audit-scope').value==='all')diqaLoadReturnArchive();});
+    document.getElementById('diqa-return-audit-reload').onclick=()=>{if(document.getElementById('diqa-return-audit-scope').value==='all')diqaLoadReturnArchive();else renderManagerReturnedAll();};
+    function diqaReturnExportRows(){return [['التاريخ','الزبون','المندوب','النوع','القطع','السبب','المبلغ','التدقيق'],...diqaReturnVisibleRows.map(o=>[o._returnDate,o.clientName,o.assignedDriverName||driverNameById(o.assignedDriverId),getReturnKindLabel(o),diqaReturnItemsText(o),o.returnReason,diqaReturnEffectiveAmount(o),diqaReturnAuditState(o)==='matched'?'تم التدقيق':'لم يدقق'])];}
+    function diqaReturnWorkbook(rows){
+      const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships',xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+      const sheet=xml+`<worksheet xmlns="${main}"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="4" width="22" customWidth="1"/><col min="5" max="6" width="42" customWidth="1"/><col min="7" max="8" width="20" customWidth="1"/></cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}">${r.map((v,j)=>{const ref=gridExcelColumn(j)+(i+1);return typeof v==='number'&&Number.isFinite(v)?`<c r="${ref}"><v>${v}</v></c>`:`<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${gridExcelXml(v??'')}</t></is></c>`;}).join('')}</row>`).join('')}</sheetData><autoFilter ref="A1:H${rows.length}"/></worksheet>`;
+      return gridExcelZip({'[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>','_rels/.rels':xml+`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,'xl/workbook.xml':xml+`<workbook xmlns="${main}" xmlns:r="${rel}"><bookViews><workbookView/></bookViews><sheets><sheet name="الرواجع" sheetId="1" r:id="rId1"/></sheets></workbook>`,'xl/_rels/workbook.xml.rels':xml+`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,'xl/worksheets/sheet1.xml':sheet});
+    }
+    document.getElementById('diqa-return-audit-export').onclick=()=>{try{const url=URL.createObjectURL(diqaReturnWorkbook(diqaReturnExportRows()));const a=document.createElement('a');a.href=url;a.download='diqa-returns.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){alert('تعذر تجهيز Excel: '+e.message);}};
+    document.getElementById('diqa-return-audit-image').onclick=async()=>{if(typeof html2canvas!=='function'){alert('أداة الصور غير متوفرة.');return;}const host=document.createElement('div');host.dir='rtl';host.style.cssText='position:absolute;left:-20000px;top:0;background:white;color:#111;padding:20px;width:1200px;font:15px Arial';host.innerHTML='<h2>كشف الرواجع</h2><table style="width:100%;border-collapse:collapse">'+diqaReturnExportRows().map(r=>'<tr>'+r.map(v=>'<td style="border:1px solid #aaa;padding:7px">'+escapeHtml(String(v??''))+'</td>').join('')+'</tr>').join('')+'</table>';document.body.appendChild(host);try{const canvas=await html2canvas(host,{scale:1.5,backgroundColor:'#fff'});const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='diqa-returns.png';a.click();}catch(e){alert('تعذر تجهيز الصورة: '+e.message);}finally{host.remove();}};
+    document.getElementById('diqa-return-audit-print').onclick=()=>{const w=window.open('','_blank');if(!w){alert('اسمح بالنوافذ المنبثقة للطباعة.');return;}w.document.write('<html dir="rtl"><head><meta charset="utf-8"><style>body{font:14px Arial}table{border-collapse:collapse;width:100%}td{border:1px solid #888;padding:6px} @page{size:A4 landscape}</style></head><body><h2>كشف الرواجع</h2><table>'+diqaReturnExportRows().map(r=>'<tr>'+r.map(v=>'<td>'+escapeHtml(String(v??''))+'</td>').join('')+'</tr>').join('')+'</table></body></html>');w.document.close();w.print();};
 
     // ✅ NEW: طلبات زبون حسب اليوم المختار (لوحة المدير)
     function renderManagerClientOrdersByClient(){
+      if (!diqaAdminVisible("orders")) return;
       if (!managerClientOrdersTodayList) return;
 
       const workDate = ordersWorkDate || getActiveWorkDate();
@@ -13384,7 +13517,7 @@ function subscribeEmployees(){
       const active = list.filter(x => x.status !== "delivered" && x.status !== "returned");
       const delivered = list.filter(x => x.status === "delivered");
       const returned = list.filter(x => x.status === "returned");
-      const replacementReturns = list.filter(x => isReplacementOrder(x));
+      const replacementReturns = list.filter(x => x.status!=="returned" && isOrderReturnLike(x));
 
       const activeFiltered = active.filter(x => !q || (x.clientName||"").toLowerCase().includes(q));
       const deliveredFiltered = delivered.filter(x => !q || (x.clientName||"").toLowerCase().includes(q));
@@ -13528,6 +13661,7 @@ function subscribeEmployees(){
 
           left.appendChild(title);
           left.appendChild(meta);
+          if(isOrderReturnLike(x)){const r=document.createElement("div");r.className="small";r.textContent=getReturnKindLabel(x)+" — "+diqaReturnItemsText(x);left.appendChild(r);}
 
           if (typeof x.lat === "number" && typeof x.lng === "number") {
             const go = document.createElement("button");
@@ -13572,7 +13706,7 @@ function subscribeEmployees(){
 
             const meta = document.createElement("div");
             meta.className = "small";
-            meta.textContent = `${getReturnKindLabel(x)} | سبب: ${x.returnReason ? x.returnReason : "-"}`;
+            meta.textContent = `${getReturnKindLabel(x)} | ${diqaReturnItemsText(x)||"—"} | سبب: ${x.returnReason || "-"}`;
 
             left.appendChild(title);
             left.appendChild(meta);
@@ -13692,6 +13826,7 @@ function subscribeEmployees(){
       if (badList.length) parts.push(`⚠️ تنبيه: ${badList.join(' — ')}`);
       if (delayedText) parts.push(delayedText);
       managerAlert.textContent = parts.join(' | ');
+      diqaAdminRefreshHome();
     }
 
     // =========================
@@ -13714,6 +13849,7 @@ function renderEmployeesSelect(){
 }
 
 function renderEmployeesList(){
+      if (!diqaAdminVisible("team")) return;
   if (!employeesListDiv) return;
   diqaUnobserveLazyPortraits(employeesListDiv);
   employeesListDiv.innerHTML = "";
@@ -13842,6 +13978,7 @@ function renderDriversSelect() {
     }
 
     function renderDriversList() {
+      if (!diqaAdminVisible("team")) return;
       diqaUnobserveLazyPortraits(driversListDiv);
       driversListDiv.innerHTML = "";
       const entries = Object.entries(driversMetaCache);
@@ -14735,6 +14872,10 @@ function renderDriversSelect() {
     }
     function layoutDriverCardsWithoutOverlap() {
       if (!map) return;
+      if (!diqaAdminMapVisible()) {
+        Object.entries(driversLocationsCache||{}).forEach(([id,loc])=>{if(Object.prototype.hasOwnProperty.call(driversMetaCache||{},id))diqaCompanyArrivalTime(id,loc);});
+        return;
+      }
       clearDiqaGroupedDriverMarkers();
       const entries = Object.entries(driverMarkers).filter(([id,m]) =>
         m && map.hasLayer(m) && driversMetaCache &&
@@ -15620,6 +15761,7 @@ function addEmployee(){
       diqaSocialStart();
       applyManagerLikePermissions();
       initMap();
+      diqaAdminOpen("home");
       subscribeDrivers();
       subscribeClients();
       subscribeEmployees();
@@ -15765,6 +15907,7 @@ employeeLoginBtn && (employeeLoginBtn.onclick = async () => {
     diqaRefreshPortraits();
     applyManagerLikePermissions();
     initMap();
+    diqaAdminOpen("home");
     subscribeDrivers();
     subscribeClients();
     subscribeEmployees();
@@ -16459,7 +16602,7 @@ async function cleanupOrdersOlderThan(cutoffMs){
 
     // دعم شكل قديم محتمل: orders/{orderId}
     if (bucket && typeof bucket === 'object' && (bucket.createdAt || bucket.clientId || bucket.driverId || bucket.status)){
-      if (isOlderThanCutoffByAnyTs(bucket, cutoffMs)) {
+      if (!isOrderReturnLike(bucket) && isOlderThanCutoffByAnyTs(bucket, cutoffMs)) {
         tasks.push(dateSnap.ref.remove());
       }
       return false;
@@ -16471,17 +16614,13 @@ async function cleanupOrdersOlderThan(cutoffMs){
         if (!isAdminCleanupSessionActive()) return true;
         const order = orderSnap.val() || {};
         const orderTs = tsToMs(order.createdAt || order.updatedAt || order.assignedAt || 0);
-        if (orderTs && orderTs < cutoffMs) {
-          tasks.push(orderSnap.ref.remove());
+        if (orderTs && orderTs < cutoffMs && !isOrderReturnLike(order)) {
+          tasks.push(orderSnap.ref.transaction(current=>current&&!isOrderReturnLike(current)&&tsToMs(current.createdAt||current.updatedAt||current.assignedAt||0)<cutoffMs?null:undefined,undefined,false));
         }
         return false;
       });
 
-      // حذف مجلد اليوم إذا كان قديم جداً بالكامل وما عاد نحتاجه
-      const bucketMs = parseDateKeyToMs(dateKey);
-      if (Number.isFinite(bucketMs) && bucketMs < (cutoffMs - 24 * 60 * 60 * 1000)) {
-        tasks.push(dateSnap.ref.remove());
-      }
+      // Firebase removes empty branches automatically; never delete an entire day with returns.
     }
     return false;
   });
@@ -16856,6 +16995,8 @@ document.addEventListener("DOMContentLoaded",function(){
       return;
     }
     if(action==='map'){
+      const mc=document.getElementById('manager-card');
+      if(mc&&!mc.classList.contains('hidden')&&typeof window.diqaAdminOpen==='function'){window.diqaAdminOpen('map',{scroll:true});return;}
       const map=document.getElementById('map');
       const driverMap=document.getElementById('driver-map');
       const target=map&&map.offsetParent!==null?map:driverMap&&driverMap.offsetParent!==null?driverMap:null;
