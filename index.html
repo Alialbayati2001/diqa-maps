@@ -1579,6 +1579,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
     <button type="button" id="diqa-grid-save">حفظ التعديلات</button>
     <button type="button" class="secondary" id="diqa-grid-cancel">إلغاء</button>
     <button type="button" class="secondary" id="diqa-grid-open">تحديث السجل</button>
+    <button type="button" id="diqa-grid-excel" style="background:#166534;color:#fff;border:1px solid #22c55e" disabled>📥 تحميل ملف Excel</button>
     <button type="button" class="secondary" id="diqa-grid-expand" aria-pressed="false">⛶ تكبير الجدول</button>
   </div>
   <p class="small" id="diqa-grid-status" role="status"></p>
@@ -12478,6 +12479,7 @@ function subscribeEmployees(){
       gridEl('cancel').disabled=!g.editing||g.busy;
       gridEl('month').disabled=g.busy||g.editing;
       gridEl('expand').disabled=!g.opened;
+      gridEl('excel').disabled=!gridManager()||!g.ready||!g.opened||g.busy||g.editing||!gridEl('table').querySelector('table.diqa-month-grid');
     }
     function gridUnsubscribe(){
       const g=diqaGrid;
@@ -12623,6 +12625,86 @@ function subscribeEmployees(){
       }catch(e){if(gen===g.generation&&gridManager())gridStatus('فشل الحفظ؛ التعديلات ما زالت ظاهرة ولم تُعتمد: '+e.message);}
       finally{if(gen===g.generation){g.busy=false;gridSetButtons();}}
     }
+    // Export the already-rendered monthly grid, without changing Firebase or its calculations.
+    function gridExcelXml(value){
+      return String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+    }
+    function gridExcelColumn(index){
+      let name=''; for(let n=index+1;n>0;n=Math.floor((n-1)/26))name=String.fromCharCode(65+(n-1)%26)+name; return name;
+    }
+    // A small dependency-free ZIP writer (stored entries), for a real .xlsx workbook.
+    function gridExcelZip(files){
+      const encoder=new TextEncoder(), chunks=[], central=[];
+      const crcTable=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);return c>>>0;});
+      const crc32=bytes=>{let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;};
+      const header=(size)=>{const bytes=new Uint8Array(size),view=new DataView(bytes.buffer);return {bytes,u16:(i,v)=>view.setUint16(i,v,true),u32:(i,v)=>view.setUint32(i,v,true)};};
+      let offset=0, centralSize=0;
+      for(const [path,content] of Object.entries(files)){
+        const name=encoder.encode(path),data=encoder.encode(content),crc=crc32(data);
+        const l=header(30);l.u32(0,0x04034b50);l.u16(4,20);l.u16(6,0x800);l.u16(12,33);l.u32(14,crc);l.u32(18,data.length);l.u32(22,data.length);l.u16(26,name.length);
+        chunks.push(l.bytes,name,data);
+        const c=header(46);c.u32(0,0x02014b50);c.u16(4,20);c.u16(6,20);c.u16(8,0x800);c.u16(14,33);c.u32(16,crc);c.u32(20,data.length);c.u32(24,data.length);c.u16(28,name.length);c.u32(42,offset);
+        central.push(c.bytes,name);centralSize+=46+name.length;offset+=30+name.length+data.length;
+      }
+      const end=header(22);end.u32(0,0x06054b50);end.u16(8,Object.keys(files).length);end.u16(10,Object.keys(files).length);end.u32(12,centralSize);end.u32(16,offset);
+      return new Blob([...chunks,...central,end.bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    }
+    function gridExcelWorkbook(table){
+      const x=gridExcelXml, col=gridExcelColumn;
+      const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main', rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships', pkg='http://schemas.openxmlformats.org/package/2006/relationships';
+      const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+      const colors=['111827','172133','1E293B','164E63','374151','4A3416','40321A','14532D'];
+      const fontColors=['E2E8F0','FDE68A','FCD34D','FCA5A5','64748B','86EFAC'];
+      const fonts=fontColors.map(c=>`<font><sz val="11"/><color rgb="FF${c}"/><name val="Arial"/></font>`).join('')+'<font><b/><sz val="11"/><color rgb="FFE2E8F0"/><name val="Arial"/></font>';
+      const fills='<fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+colors.map(c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`).join('');
+      // Style IDs: 0 default, 1 date/header, 2 employees, 3 drivers, 4 Friday date,
+      // 5/6 normal, 7/8 zero, 9/10 unavailable future, 11 manual, 12/13 Friday bonus, 14 total.
+      const specs=[[0,0,0],[6,4,0],[6,5,0],[6,6,0],[1,7,0],[0,2,164],[0,3,164],[3,2,164],[3,3,164],[4,2,164],[4,3,164],[2,8,164],[5,2,164],[5,3,164],[6,9,164],[6,9,0]];
+      const xfs=specs.map(([font,fill,num])=>`<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="1" xfId="0" applyAlignment="1" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`).join('');
+      const edge='<color rgb="FF334155"/>';
+      const styles=xml+`<styleSheet xmlns="${main}"><numFmts count="1"><numFmt numFmtId="164" formatCode="[hh]:mm"/></numFmts><fonts count="7">${fonts}</fonts><fills count="10">${fills}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin">${edge}</left><right style="thin">${edge}</right><top style="thin">${edge}</top><bottom style="thin">${edge}</bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${specs.length}">${xfs}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+      const rows=[], merges=[];let lastCol=0;
+      const allRows=Array.from(table.rows);
+      for(let i=0;i<allRows.length;i++){
+        const row=allRows[i], r=i+1, header=i<2, total=i===allRows.length-1, even=!header&&!total&&(i-1)%2===0;
+        let c=i===1?1:0;const cells=[];
+        for(const td of Array.from(row.cells)){
+          const cls=td.classList, span=td.colSpan||1, rowSpan=td.rowSpan||1, date=cls.contains('grid-date');
+          let style, value=td.textContent.trim();
+          if(total)style=date?15:14;
+          else if(header)style=date?1:cls.contains('employees')?2:3;
+          else if(date){style=row.classList.contains('friday')?4:1;const day=td.querySelector('.grid-weekday');if(day)value=td.firstChild.textContent.trim()+'\n'+day.textContent.trim();}
+          else if(cls.contains('manual'))style=11;
+          else if(cls.contains('zero'))style=even?8:7;
+          else if(cls.contains('future'))style=even?10:9;
+          else if(cls.contains('friday-bonus'))style=even?13:12;
+          else style=even?6:5;
+          const ref=col(c)+r, time=!header&&!date&&/^(\d+):([0-5]\d)$/.exec(value);
+          cells.push(time?`<c r="${ref}" s="${style}"><v>${(Number(time[1])*60+Number(time[2]))/1440}</v></c>`:`<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${x(value)}</t></is></c>`);
+          if(span>1||rowSpan>1)merges.push(`${ref}:${col(c+span-1)}${r+rowSpan-1}`);
+          c+=span;lastCol=Math.max(lastCol,c);
+        }
+        rows.push(`<row r="${r}" ht="${header||total?26:32}" customHeight="1">${cells.join('')}</row>`);
+      }
+      const sheet=xml+`<worksheet xmlns="${main}"><dimension ref="A1:${col(lastCol-1)}${rows.length}"/><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane xSplit="1" ySplit="2" topLeftCell="B3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="22"/><cols><col min="1" max="1" width="19" customWidth="1"/>${lastCol>1?`<col min="2" max="${lastCol}" width="19" customWidth="1"/>`:''}</cols><sheetData>${rows.join('')}</sheetData>${merges.length?`<mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}</worksheet>`;
+      return gridExcelZip({
+        '[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+        '_rels/.rels':xml+`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+        'xl/workbook.xml':xml+`<workbook xmlns="${main}" xmlns:r="${rel}"><bookViews><workbookView/></bookViews><sheets><sheet name="سجل الحضور" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+        'xl/_rels/workbook.xml.rels':xml+`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`,
+        'xl/styles.xml':styles,'xl/worksheets/sheet1.xml':sheet
+      });
+    }
+    function gridDownloadExcel(){
+      const g=diqaGrid;if(!gridManager()||!g.opened||!g.ready||g.busy||g.editing)return;
+      const table=gridEl('table').querySelector('table.diqa-month-grid');if(!table)return;
+      let url;try{
+        const blob=gridExcelWorkbook(table);url=URL.createObjectURL(blob);
+        const a=document.createElement('a');a.href=url;a.download=`سجل-الحضور-${g.month}.xlsx`;document.body.appendChild(a);a.click();a.remove();
+      }catch(e){console.error('Monthly Excel export:',e);gridStatus('تعذّر تجهيز ملف Excel.');}
+      finally{if(url)setTimeout(()=>URL.revokeObjectURL(url),30000);}
+    }
+    gridEl('excel').addEventListener('click',gridDownloadExcel);
     gridEl('open').addEventListener('click',gridOpen);
     gridEl('edit').addEventListener('click',gridEdit);
     gridEl('save').addEventListener('click',gridSave);
