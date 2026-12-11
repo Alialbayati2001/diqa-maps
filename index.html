@@ -997,6 +997,20 @@ background:#fff;
 .diqa-leave-manager-panel summary{cursor:pointer;color:#cbd5e1;font-size:13px}
 @media(max-width:520px){.diqa-leave-panel{padding:10px}.diqa-leave-calendar{gap:3px}.diqa-leave-day{min-height:47px;font-size:12px;border-radius:7px}.diqa-leave-weekday{font-size:10px}.diqa-leave-day span{font-size:8px}.diqa-leave-manager-panel .diqa-leave-day{min-height:53px}}
 
+
+    /* DIQA manager leave editor and lightweight direct messages */
+    .diqa-manager-direct{max-width:none;margin:0 0 12px;box-shadow:none;}
+    .diqa-manager-direct #diqa-team-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:7px;overflow:visible;}
+    .diqa-manager-contact{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#17263c;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:10px;text-align:right;min-width:0;}
+    .diqa-manager-contact small{color:#94a3b8;margin-inline-start:5px;}
+    #diqa-admin-chat-badge:not([hidden]){color:#fca5a5;font-weight:bold;}
+    .diqa-leave-booked-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #334155;padding:6px 0;}
+    .diqa-leave-booked-row button{margin:0;font-size:12px;padding:6px 10px;}
+    .diqa-leave-editor{box-sizing:border-box;width:min(480px,94vw);max-height:90vh;overflow:auto;background:#0d1b30;color:#e2e8f0;border:1px solid #475569;border-radius:14px;padding:20px;direction:rtl;}
+    .diqa-leave-editor::backdrop{background:#0009;}
+    .diqa-leave-editor form{display:grid;gap:10px;}
+    .diqa-leave-editor input,.diqa-leave-editor select,.diqa-leave-editor textarea{width:100%;box-sizing:border-box;}
+
 </style>
 <script>
 /* Capture the Android install offer as early as possible. */
@@ -1092,6 +1106,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
       <span id="diqa-app-install-status" role="status">اختصار مستقل على الشاشة الرئيسية. استمرار الموقع بالخلفية يعتمد على Traccar وإعدادات الهاتف.</span>
     </div>
     <!-- DIQA Team Hub: shown at top of each page after sign-in -->
+    <div id="diqa-team-hub-original"></div>
     <section id="diqa-team-hub" class="diqa-team-hub hidden" aria-label="التواصل بين أعضاء فريق الدقّة">
       <div class="diqa-team-hub-top"><strong>💬 فريق الدقّة — اضغط على الصورة أو الاسم للمراسلة</strong>
         <button type="button" class="secondary diqa-team-alert-toggle" id="diqa-team-notify-btn">🔔 تنبيهات الرسائل <span id="diqa-team-total-unread"></span></button>
@@ -1248,7 +1263,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
 <button type="button" data-admin-go="attendance" aria-current="false"> <span aria-hidden="true">🕒</span> الحضور والإجازات<span id="diqa-admin-leave-badge" class="diqa-admin-count" hidden></span></button>
 <button type="button" data-admin-go="clients" aria-current="false"> <span aria-hidden="true">👥</span> الزبائن</button>
 <button type="button" data-admin-go="team" aria-current="false"> <span aria-hidden="true">👤</span> إدارة الفريق</button>
-<button type="button" data-admin-go="messages" aria-current="false"> <span aria-hidden="true">✉️</span> الرسائل</button>
+<button type="button" data-admin-go="messages" aria-current="false"> <span aria-hidden="true">✉️</span> الرسائل <span id="diqa-admin-chat-badge" hidden></span></button>
 <button type="button" data-admin-go="settings" aria-current="false"> <span aria-hidden="true">⚙️</span> إعدادات النظام</button>
 </nav><main class="diqa-admin-content"><h2 id="diqa-admin-section-title" class="diqa-admin-title">الرئيسية</h2><section class="diqa-admin-panel" data-admin-panel="home"  hidden>
 <p class="small">نظرة مختصرة على العمل حسب التاريخ المختار. اضغط على أي بطاقة لفتح القسم.</p><div class="diqa-admin-kpis"><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >طلبات اليوم المختار<strong id="diqa-admin-kpi-orders">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >تم التسليم<strong id="diqa-admin-kpi-delivered">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >قيد التوصيل<strong id="diqa-admin-kpi-active">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="returns" >الرواجع<strong id="diqa-admin-kpi-returns">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="map" >المندوبون المتصلون<strong id="diqa-admin-kpi-online">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="map" >طلبات متأخرة<strong id="diqa-admin-kpi-late">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >المبالغ غير المستلمة<strong id="diqa-admin-kpi-cash">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="attendance" >مندوبون سجّلوا حضورًا<strong id="diqa-admin-kpi-attendance">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="attendance" data-admin-original="true" >طلبات إجازة جديدة<strong id="diqa-admin-kpi-leave">—</strong></button></div>
@@ -1463,7 +1478,23 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
         <div class="diqa-leave-cal-top"><button type="button" id="diqa-leave-manager-prev">‹ السابق</button>
           <strong id="diqa-leave-manager-month-label">—</strong>
           <button type="button" id="diqa-leave-manager-next">التالي ›</button></div>
+        <div class="inline-actions"><button type="button" id="diqa-leave-add">＋ إضافة إجازة</button></div>
+        <p class="small">اضغط على أي يوم لإضافة إجازة؛ ومن قائمة الإجازات يمكنك تعديل اليوم أو حذف إجازة شخص محدد.</p>
         <div id="diqa-leave-manager-cal" class="diqa-leave-calendar"></div>
+        <dialog id="diqa-leave-editor" class="diqa-leave-editor">
+          <form id="diqa-leave-editor-form">
+            <h3 id="diqa-leave-editor-title">إضافة إجازة</h3>
+            <label for="diqa-leave-editor-person">الموظف أو المندوب</label>
+            <select id="diqa-leave-editor-person" required></select>
+            <label for="diqa-leave-editor-date">يوم الإجازة</label>
+            <input type="date" id="diqa-leave-editor-date" required>
+            <label for="diqa-leave-editor-reason">سبب الإجازة (اختياري)</label>
+            <textarea id="diqa-leave-editor-reason" maxlength="1000"></textarea>
+            <div id="diqa-leave-editor-hint" class="small"></div>
+            <div id="diqa-leave-editor-status" class="small" role="status"></div>
+            <div class="inline-actions"><button type="submit" id="diqa-leave-editor-save">حفظ الإجازة</button><button type="button" class="secondary" id="diqa-leave-editor-close">إلغاء</button></div>
+          </form>
+        </dialog>
         <div id="diqa-leave-booked-days" class="diqa-leave-booked-days"></div>
         <p class="diqa-leave-help">🟡 علامة التعارض تعني وجود موافقتين أو أكثر بنفس اليوم لنفس الفئة. مندوب + موظف ما يعتبر تعارض.</p>
         <details><summary>📋 الطلبات التي تم البت بها</summary><div id="diqa-leave-decided-list" class="diqa-leave-items"></div></details>
@@ -1556,6 +1587,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
 
 </section>
 <section class="diqa-admin-panel" data-admin-panel="messages"  hidden>
+      <div id="diqa-admin-direct-messages"></div>
       <!-- DIQA: Conversation review, only the actual manager account sees this panel. -->
       <section id="diqa-manager-convos" class="diqa-manager-convos hidden" aria-label="رسائل الفريق">
         <div class="diqa-manager-convos-heading">
@@ -3065,8 +3097,29 @@ nextDrivers[key] = {
     // this signed-in account in a direct conversation determines strip order.
     // Messages exchanged by other members do not influence this user's strip.
     let diqaTeamPreviousActivitySignature='';
+    function diqaRenderManagerContacts(){
+      if(currentSessionRole!=='manager')return;
+      let total=0;const activity=new Map();
+      for(const [peer,messages] of Object.entries(diqaChatInbox.chats||{})){
+        let unread=0,latest=0;
+        for(const m of Object.values(messages||{})){
+          if(!diqaChatValidMessage(m))continue;
+          if(m.from===peer&&m.to===diqaChatUserKey&&!m.readAt)unread++;
+          latest=Math.max(latest,Number(m.createdAt)||0);
+        }
+        total+=unread;activity.set(peer,{unread,latest});
+      }
+      const badge=document.getElementById('diqa-admin-chat-badge');if(badge){badge.hidden=!total;badge.textContent=total?`(${total})`:'';}
+      if(!diqaAdminVisible('messages'))return;
+      const contacts=diqaSocialPeople().filter(p=>p.key!==diqaChatUserKey).map(p=>({...p,...(activity.get(p.key)||{unread:0,latest:0})}));
+      contacts.sort((a,b)=>b.latest-a.latest||a.name.localeCompare(b.name,'ar'));
+      const html=contacts.map(p=>`<button type="button" class="diqa-manager-contact" data-person-key="${escapeHtml(p.key)}"><span>${escapeHtml(p.name)} <small>${escapeHtml(p.label)}</small></span><span>${p.unread?'🔴 '+p.unread:'محادثة ›'}</span></button>`).join('')||'<p class="small">لا يوجد أعضاء فريق بعد.</p>';
+      if(diqaPeopleList.innerHTML!==html)diqaPeopleList.innerHTML=html;
+      const ownBadge=document.getElementById('diqa-team-total-unread');if(ownBadge)ownBadge.textContent=total?`(${total})`:'';
+    }
     function diqaRenderTeamPeople(){
       if(!diqaPeopleList||!diqaChatUserKey)return;
+      if(currentSessionRole==='manager'){diqaRenderManagerContacts();return;}
       const people=diqaSocialPeople();
       const lastConversationByKey=new Map();
       for(const p of people){
@@ -3286,7 +3339,11 @@ nextDrivers[key] = {
     });
     document.getElementById('diqa-manager-convos-list')?.addEventListener('click',e=>{
       const btn=e.target.closest('[data-manager-convo-key]');
-      if(btn)diqaManagerOpenReviewThread(btn.getAttribute('data-manager-convo-key'));
+      if(btn){
+        const key=btn.getAttribute('data-manager-convo-key'),pair=diqaManagerReviewPairs.find(p=>p.key===key);
+        if(pair?.people.includes(diqaChatUserKey))diqaChatOpen(pair.people.find(p=>p!==diqaChatUserKey));
+        else diqaManagerOpenReviewThread(key);
+      }
     });
     document.getElementById('diqa-manager-review-close')?.addEventListener('click',diqaManagerCloseReviewThread);
     document.getElementById('diqa-manager-review-overlay')?.addEventListener('click',e=>{
@@ -3348,7 +3405,7 @@ nextDrivers[key] = {
       return diqaFloatClamp(innerWidth-sz-12,90);
     }
     function diqaFloatPin(peerKey,kind='manual',position=null){
-      if(!diqaChatUserKey||!peerKey||peerKey===diqaChatUserKey||!diqaFloatLayer)return;
+      if(currentSessionRole==='manager'||!diqaChatUserKey||!peerKey||peerKey===diqaChatUserKey||!diqaFloatLayer)return;
       let head=diqaFloatHeads.get(peerKey);
       if(!head){
         const point=position ? diqaFloatClamp(position.x,position.y) : diqaFloatDefaultPosition();
@@ -3371,7 +3428,7 @@ nextDrivers[key] = {
       return diqaChatEntries(key).filter(([,msg])=>msg.from===key&&msg.to===diqaChatUserKey&&!msg.readAt).length;
     }
     function diqaFloatRefresh(){
-      if(!diqaFloatLayer||!diqaChatUserKey)return;
+      if(currentSessionRole==='manager'||!diqaFloatLayer||!diqaChatUserKey)return;
       for(const [peerKey,head] of diqaFloatHeads){
         const person=diqaSocialFindPerson(peerKey);
         // Directory may still be loading; keep the pinned ID until it resolves.
@@ -3594,6 +3651,7 @@ nextDrivers[key] = {
     function diqaChatOpen(peerKey){
       const peer=diqaSocialFindPerson(peerKey);
       if(!peer||peerKey===diqaChatUserKey)return;
+      if(currentSessionRole==='manager'&&!diqaAdminVisible('messages'))diqaAdminOpen('messages',{scroll:true});
       diqaChatPeerKey=peerKey;
       const title=document.getElementById('diqa-chat-peer-name');if(title)title.textContent=peer.name;
       const avatar=document.getElementById('diqa-chat-peer-avatar');if(avatar)avatar.innerHTML=diqaTeamAvatarHtml(peer);
@@ -3950,7 +4008,16 @@ nextDrivers[key] = {
       const actor=diqaSocialCurrentPerson();if(!actor)return;
       diqaSocialStop();
       diqaChatUserKey=diqaUserKey(actor.role,actor.id);
-      diqaFloatStart();
+      if(currentSessionRole==='manager'){
+        document.getElementById('diqa-admin-direct-messages')?.appendChild(diqaHub);
+        diqaHub.classList.add('diqa-manager-direct');
+        diqaHub.querySelector('.diqa-team-hub-top strong').textContent='💬 مراسلة الموظفين والمندوبين';
+      }else{
+        document.getElementById('diqa-team-hub-original')?.after(diqaHub);
+        diqaHub.classList.remove('diqa-manager-direct');
+        diqaHub.querySelector('.diqa-team-hub-top strong').textContent='💬 فريق الدقّة — اضغط على الصورة أو الاسم للمراسلة';
+        diqaFloatStart();
+      }
       if(diqaHub)diqaHub.classList.remove('hidden');
       const info=document.getElementById('diqa-team-hub-info');
       if(info)info.textContent='الرسائل تُحذف بعد 48 ساعة عندما تكون إحدى صفحات الفريق متصلة. إشعارات المتصفح تعمل ما دامت الصفحة مفتوحة.';
@@ -3981,7 +4048,7 @@ nextDrivers[key] = {
       diqaChatInboxRef.on('value',diqaChatInboxCallback,e=>{
         if(info)info.textContent='⚠️ تعذرت قراءة الرسائل: '+e.message+' — تحقق من Firebase Rules.';
       });
-      diqaManagerReviewStart();
+      // The full team inbox is subscribed only when the manager opens Messages.
       diqaLeaveStart();
       diqaSubscribeNotes();diqaRenderTeamPeople();
     }
@@ -3991,7 +4058,9 @@ nextDrivers[key] = {
       diqaFloatStop();
       diqaManagerReviewStop();
       diqaChatClose();
-      if(diqaHub)diqaHub.classList.add('hidden');
+      if(diqaHub){diqaHub.classList.add('hidden');document.getElementById('diqa-team-hub-original')?.after(diqaHub);diqaHub.classList.remove('diqa-manager-direct');}
+      if(diqaPeopleList){diqaUnobserveLazyPortraits(diqaPeopleList);diqaPeopleList.replaceChildren();}
+      const badge=document.getElementById('diqa-admin-chat-badge');if(badge){badge.hidden=true;badge.textContent='';}
       for(const {ref,cb} of diqaDirectoryRefs)ref.off('value',cb);
       diqaDirectoryRefs=[];
       if(diqaChatInboxRef&&diqaChatInboxCallback)diqaChatInboxRef.off('value',diqaChatInboxCallback);
@@ -4067,7 +4136,7 @@ nextDrivers[key] = {
           const dayBooked=bookings[iso]||{};
           const drivers=Object.values(dayBooked.driver||{}),employees=Object.values(dayBooked.employee||{});
           const conflicts=drivers.length>1||employees.length>1;
-          html+=`<div class="diqa-leave-day ${conflicts?'has-conflict':drivers.length||employees.length?'has-booked':''}" title="${diqaLeaveEscape(iso)}"><b>${day}</b><span>${drivers.length?'🛵 '+drivers.length:''} ${employees.length?'👤 '+employees.length:''}${conflicts?' ⚠️':''}</span></div>`;
+          html+=`<button type="button" data-manager-leave-date="${iso}" class="diqa-leave-day ${conflicts?'has-conflict':drivers.length||employees.length?'has-booked':''}" title="إدارة إجازات ${diqaLeaveEscape(iso)}"><b>${day}</b><span>${drivers.length?'🛵 '+drivers.length:''} ${employees.length?'👤 '+employees.length:''}${conflicts?' ⚠️':''}</span></button>`;
         }else{
           const locked=taken.get(iso),past=iso<today,chosen=diqaLeaveSelected.has(iso);
           html+=`<button type="button" class="diqa-leave-day ${locked||''}${chosen?' selected':''}" data-leave-date="${iso}" aria-pressed="${chosen}" ${past||locked?'disabled':''} title="${diqaLeaveEscape(iso)}"><b>${day}</b><span>${locked==='approved'?'محجوز':locked==='pending'?'قيد الدراسة':chosen?'✓ محدد':''}</span></button>`;
@@ -4125,9 +4194,9 @@ nextDrivers[key] = {
       box.innerHTML=entries.length?entries.map(([date,groups])=>{
         const drivers=Object.values(groups?.driver||{}),employees=Object.values(groups?.employee||{});
         const conflict=drivers.length>1||employees.length>1;
-        return `<div class="diqa-leave-booked-day${conflict?' conflict':''}"><strong>${diqaLeaveEscape(diqaLeaveLongDate(date))}${conflict?' ⚠️ تعارض':''}</strong>`+
-          `${drivers.length?'🛵 المندوبين: '+drivers.map(v=>diqaLeaveEscape(v.name)).join('، ')+'<br>':''}`+
-          `${employees.length?'👤 الموظفين: '+employees.map(v=>diqaLeaveEscape(v.name)).join('، '):''}</div>`;
+        const rows=['driver','employee'].flatMap(role=>Object.entries(groups?.[role]||{}).map(([key,v])=>
+          `<div class="diqa-leave-booked-row"><span>${role==='driver'?'🛵':'👤'} ${diqaLeaveEscape(v.name||'غير معروف')}</span><div><button type="button" class="secondary" data-leave-edit="${diqaLeaveEscape(key)}" data-leave-role="${role}" data-leave-day="${date}">تعديل</button> <button type="button" class="danger" data-leave-delete="${diqaLeaveEscape(key)}" data-leave-role="${role}" data-leave-day="${date}">حذف</button></div></div>`)).join('');
+        return `<div id="diqa-booked-${date}" class="diqa-leave-booked-day${conflict?' conflict':''}"><strong>${diqaLeaveEscape(diqaLeaveLongDate(date))}${conflict?' ⚠️ تعارض':''}</strong>${rows}<button type="button" class="secondary" data-leave-add-day="${date}">＋ إضافة لهذا اليوم</button></div>`;
       }).join(''):'ماكو إجازات موافق عليها في هذا الشهر.';
     }
     function diqaLeaveRenderManager(){
@@ -4143,6 +4212,108 @@ nextDrivers[key] = {
       diqaLeaveRenderManagerBookings();
     }
     function diqaLeaveBookingRef(date){return `${DIQA_LEAVE_BOOKINGS_PATH}/${date.slice(0,7)}/${date}`;}
+    // Manager edits one calendar reservation at a time, synchronizing all three existing paths.
+    let diqaLeaveEditContext=null;
+    function diqaLeaveValidDay(date){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
+      const d=new Date(date+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===date;
+    }
+    function diqaLeaveEditorOpen(date,role='',key=''){
+      if(currentSessionRole!=='manager'||diqaLeaveBusy)return;
+      const booking=key?diqaLeaveBookings[date.slice(0,7)]?.[date]?.[role]?.[key]:null;
+      if(key&&!booking)return;
+      diqaLeaveEditContext=booking?{date,role,key,requestId:booking.requestId}:null;
+      const select=diqaLeaveEl('diqa-leave-editor-person');select.replaceChildren(new Option('اختر الاسم',''));
+      const people=diqaSocialPeople().filter(p=>p.role==='driver'||p.role==='employee').sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+      for(const p of people)select.add(new Option(`${p.name} — ${p.label}`,p.key));
+      if(booking&&!people.some(p=>p.key===key))select.add(new Option(booking.name||key,key));
+      select.value=key;select.disabled=!!booking;
+      const input=diqaLeaveEl('diqa-leave-editor-date');input.value=date;
+      const m=diqaLeaveMonth(0),max=diqaLeaveMonth(DIQA_LEAVE_MAX_MONTHS_AHEAD);
+      input.min=diqaLeaveDate(m.year,m.month,1);input.max=diqaLeaveDate(max.year,max.month,new Date(Date.UTC(max.year,max.month,0)).getUTCDate());
+      diqaLeaveEl('diqa-leave-editor-title').textContent=booking?'تعديل إجازة':'إضافة إجازة مباشرة';
+      const req=booking?diqaLeaveManagerData[booking.requestId]:null;
+      diqaLeaveEl('diqa-leave-editor-reason').value=String(req?.reason||'');
+      diqaLeaveEl('diqa-leave-editor-hint').textContent=booking?'التعديل يخص هذا اليوم فقط. بقية أيام الطلب تبقى كما هي.':'تُعتمد الإجازة مباشرة وتظهر في طلبات الشخص.';
+      diqaLeaveMsg('diqa-leave-editor-status','');diqaLeaveEl('diqa-leave-editor').showModal();
+    }
+    async function diqaLeaveReadReservation(ctx){
+      const booking=(await db.ref(`${diqaLeaveBookingRef(ctx.date)}/${ctx.role}/${ctx.key}`).once('value')).val();
+      if(!booking||!booking.requestId||(ctx.requestId&&ctx.requestId!==booking.requestId))throw new Error('تغير الحجز؛ حدّث الجدول وحاول مجدداً.');
+      const id=booking.requestId,req=(await db.ref(`${DIQA_LEAVE_MANAGER_PATH}/${id}`).once('value')).val();
+      if(!req||req.status!=='approved'||req.applicantKey!==ctx.key||req.role!==ctx.role||!diqaLeaveDays(req).includes(ctx.date))throw new Error('الحجز غير متطابق مع الطلب؛ لم يتم تغيير البيانات.');
+      return {id,req,booking};
+    }
+    function diqaLeaveWriteRecord(updates,id,record,key){
+      updates[`${DIQA_LEAVE_MANAGER_PATH}/${id}`]=record;
+      updates[`${DIQA_LEAVE_PERSONAL_PATH}/${key}/${id}`]=record;
+    }
+    async function diqaLeaveSaveEditor(e){
+      e.preventDefault();if(currentSessionRole!=='manager'||diqaLeaveBusy)return;
+      const ctx=diqaLeaveEditContext,date=diqaLeaveEl('diqa-leave-editor-date').value,reason=diqaLeaveEl('diqa-leave-editor-reason').value.trim();
+      const person=diqaSocialFindPerson(diqaLeaveEl('diqa-leave-editor-person').value);
+      if(!diqaLeaveValidDay(date)||(!ctx&&(!person||!['driver','employee'].includes(person.role)))){diqaLeaveMsg('diqa-leave-editor-status','اختر الاسم والتاريخ الصحيحين.',true);return;}
+      diqaLeaveBusy=true;const save=diqaLeaveEl('diqa-leave-editor-save');save.disabled=true;
+      try{
+        const old=ctx?await diqaLeaveReadReservation(ctx):null;
+        const key=ctx?ctx.key:person.key,role=ctx?ctx.role:person.role;
+        const target=(await db.ref(`${diqaLeaveBookingRef(date)}/${role}`).once('value')).val()||{};
+        if(target[key]&&(!ctx||ctx.date!==date||target[key].requestId!==old.id))throw new Error('يوجد حجز لهذا الشخص في هذا اليوم.');
+        const mine=(await db.ref(`${DIQA_LEAVE_PERSONAL_PATH}/${key}`).once('value')).val()||{};
+        if(Object.entries(mine).some(([id,r])=>['pending','approved'].includes(r?.status)&&diqaLeaveDays(r).includes(date)&&!(old&&id===old.id&&ctx.date===date)))throw new Error('يوجد طلب سابق لهذا اليوم؛ راجعه قبل الحفظ.');
+        const others=Object.entries(target).filter(([k])=>k!==key).map(([,v])=>v.name||'شخص آخر');
+        if(others.length&&(!ctx||ctx.date!==date)&&!confirm('⚠️ إجازة أخرى لنفس الفئة في هذا اليوم: '+others.join('، ')+'\nهل تريد الحفظ رغم التعارض؟'))return;
+        if(currentSessionRole!=='manager')return;
+        const updates={};let id,record;
+        if(old){
+          const rest=diqaLeaveDays(old.req).filter(d=>d!==ctx.date);
+          if(rest.length){diqaLeaveWriteRecord(updates,old.id,{...old.req,dates:rest,managerEditedAt:SERVER_TS},key);id=db.ref(DIQA_LEAVE_MANAGER_PATH).push().key;}
+          else id=old.id;
+          record={...old.req,dates:[date],reason,managerEditedAt:SERVER_TS};
+          if(ctx.date!==date)updates[`${diqaLeaveBookingRef(ctx.date)}/${role}/${key}`]=null;
+        }else{
+          id=db.ref(DIQA_LEAVE_MANAGER_PATH).push().key;
+          record={applicantKey:key,applicantId:String(person.id),applicantName:person.name,role,dates:[date],reason,status:'approved',createdAt:SERVER_TS,responseReason:'أضيفت مباشرة من المدير',reviewedAt:SERVER_TS,reviewedBy:'manager:main',managerAdded:true};
+        }
+        diqaLeaveWriteRecord(updates,id,record,key);
+        updates[`${diqaLeaveBookingRef(date)}/${role}/${key}`]={name:record.applicantName||old?.booking.name||'',applicantId:record.applicantId,requestId:id,approvedAt:old?.booking.approvedAt||SERVER_TS};
+        await db.ref().update(updates);
+        diqaLeaveEl('diqa-leave-editor').close();diqaLeaveEditContext=null;
+        const today=diqaLeaveToday(),[y,m]=date.split('-').map(Number);diqaLeaveManagerMonthOffset=(y-today.year)*12+m-today.month;
+        diqaLeaveRenderManagerBookings();diqaLeaveMsg('diqa-leave-manager-status','✅ تم حفظ الإجازة.');
+      }catch(err){diqaLeaveMsg('diqa-leave-editor-status','⚠️ '+(err.message||err),true);}
+      finally{diqaLeaveBusy=false;save.disabled=false;}
+    }
+    async function diqaLeaveDeleteDay(ctx){
+      if(currentSessionRole!=='manager'||diqaLeaveBusy)return;
+      if(!confirm('حذف إجازة هذا الشخص بتاريخ '+diqaLeaveLongDate(ctx.date)+'؟ بقية الأيام لن تُحذف.'))return;
+      diqaLeaveBusy=true;
+      try{
+        const old=await diqaLeaveReadReservation(ctx),rest=diqaLeaveDays(old.req).filter(d=>d!==ctx.date),updates={};
+        updates[`${diqaLeaveBookingRef(ctx.date)}/${ctx.role}/${ctx.key}`]=null;
+        diqaLeaveWriteRecord(updates,old.id,rest.length?{...old.req,dates:rest,managerEditedAt:SERVER_TS}:null,ctx.key);
+        if(currentSessionRole!=='manager')return;
+        await db.ref().update(updates);diqaLeaveMsg('diqa-leave-manager-status','✅ حُذفت الإجازة من الجدول ومن طلبات الشخص.');
+      }catch(err){diqaLeaveMsg('diqa-leave-manager-status','⚠️ '+(err.message||err),true);}
+      finally{diqaLeaveBusy=false;}
+    }
+    diqaLeaveEl('diqa-leave-add')?.addEventListener('click',()=>{
+      const m=diqaLeaveMonth(diqaLeaveManagerMonthOffset);diqaLeaveEditorOpen(diqaLeaveManagerMonthOffset===0?diqaLeaveTodayKey():diqaLeaveDate(m.year,m.month,1));
+    });
+    diqaLeaveEl('diqa-leave-manager-cal')?.addEventListener('click',e=>{
+      const b=e.target.closest('[data-manager-leave-date]');if(!b||currentSessionRole!=='manager')return;
+      const date=b.dataset.managerLeaveDate,row=document.getElementById('diqa-booked-'+date);
+      if(row)row.scrollIntoView({block:'nearest',behavior:'smooth'});else diqaLeaveEditorOpen(date);
+    });
+    diqaLeaveEl('diqa-leave-booked-days')?.addEventListener('click',e=>{
+      const add=e.target.closest('[data-leave-add-day]');if(add&&currentSessionRole==='manager'){diqaLeaveEditorOpen(add.dataset.leaveAddDay);return;}
+      const b=e.target.closest('[data-leave-edit],[data-leave-delete]');if(!b||currentSessionRole!=='manager')return;
+      const {leaveDay:date,leaveRole:role,leaveEdit,leaveDelete}=b.dataset,key=leaveEdit||leaveDelete;
+      if(leaveEdit)diqaLeaveEditorOpen(date,role,key);else diqaLeaveDeleteDay({date,role,key,requestId:diqaLeaveBookings[date.slice(0,7)]?.[date]?.[role]?.[key]?.requestId});
+    });
+    diqaLeaveEl('diqa-leave-editor-form')?.addEventListener('submit',diqaLeaveSaveEditor);
+    diqaLeaveEl('diqa-leave-editor-close')?.addEventListener('click',()=>{if(!diqaLeaveBusy)diqaLeaveEl('diqa-leave-editor').close();});
+    diqaLeaveEl('diqa-leave-editor')?.addEventListener('cancel',e=>{if(diqaLeaveBusy)e.preventDefault();});
     async function diqaLeaveConflicts(req){
       const result=[];
       for(const date of diqaLeaveDays(req)){
@@ -4283,6 +4454,7 @@ nextDrivers[key] = {
       }
     }
     function diqaLeaveStop(){
+      if(diqaLeaveEl('diqa-leave-editor')?.open)diqaLeaveEl('diqa-leave-editor').close();diqaLeaveEditContext=null;
       if(diqaLeaveMyRef)diqaLeaveMyRef.off();
       if(diqaLeaveManagerRef)diqaLeaveManagerRef.off();
       if(diqaLeaveBookingsRef)diqaLeaveBookingsRef.off();
@@ -4356,7 +4528,7 @@ nextDrivers[key] = {
       diqaRenderTeamPeople();
       if(diqaChatPeerKey)diqaChatRenderThread();
       diqaChatCleanupExpired();
-      if(diqaIsOriginalManager()){
+      if(diqaIsOriginalManager()&&diqaManagerReviewRef){
         diqaManagerRenderReview();diqaManagerReviewCleanup();
       }
     },60*1000);
@@ -4444,6 +4616,7 @@ nextDrivers[key] = {
       if(!diqaAdminIsManager()||!Object.prototype.hasOwnProperty.call(diqaAdminTitles,page))return;
       if(page==='messages'&&currentSessionRole!=='manager')page='home';
       if(page!==diqaAdminPage){
+        if(diqaAdminPage==='messages'){diqaChatClose();diqaManagerReviewStop();diqaPeopleList?.replaceChildren();}
         if(diqaAdminPage==='returns'){diqaReturnArchive=null;diqaReturnArchiveSeq++;}
         if(diqaAdminPage==='clients'&&pickingClientLocation)stopPickClientLocation();
         if(diqaAdminPage==='attendance'&&document.getElementById('diqa-monthly-att-manager').classList.contains('diqa-grid-expanded'))gridExpand(false);
@@ -4470,6 +4643,7 @@ nextDrivers[key] = {
       if(page==='team'){renderDriversList();renderEmployeesList();}
       if(page==='attendance'){renderManagerAttendanceList();if(canSeeEmployeesAttendanceSection()){renderManagerEmployeesAttendanceList();diqaLeaveRenderManager();if(!diqaGrid.opened)gridOpen();else if(diqaGrid.ready&&!diqaGrid.editing&&!diqaGrid.busy)gridRender();}}
       if(page==='messages'&&diqaIsOriginalManager()){
+        diqaRenderManagerContacts();
         diqaManagerShowPanel(true);
         if(!diqaManagerReviewRef)diqaManagerReviewStart();
         diqaManagerRenderReview();
@@ -16990,6 +17164,7 @@ document.addEventListener("DOMContentLoaded",function(){
     }
     if(action==='chat'){
       const hub=document.getElementById('diqa-team-hub');
+      if(hub?.classList.contains('diqa-manager-direct')&&typeof window.diqaAdminOpen==='function')window.diqaAdminOpen('messages',{scroll:true});
       if(hub&&!hub.classList.contains('hidden'))hub.scrollIntoView({behavior:'smooth',block:'start'});
       else guideOpen('محادثات الفريق',['سجل دخولك أولاً حتى تظهر المحادثات.']);
       return;
