@@ -4782,7 +4782,7 @@ nextDrivers[key] = {
     let driverMarkers = {};
     let employeeMarkers = {};
     let clientMarkers = {};
-    let clientMarkersCanvasRenderer = null;
+    let clientMarkersRenderer = null;
     let areaLayers = {};
     let pickingClientLocation = false;
     let clientPickMarker = null;
@@ -8503,7 +8503,11 @@ function pointInPolygon(lat, lng, points){
 function initMap() {
       if (map) return;
       map = L.map("map").setView([33.3152, 44.3661], 11);
-      clientMarkersCanvasRenderer = L.canvas({ padding: 0.5 });
+      // DIQA: customer points must receive clicks above area polygons and routes.
+      // SVG paths receive clicks only on the actual point, leaving the map clickable elsewhere.
+      const clientPane = map.createPane('diqaClientPointsPane');
+      clientPane.style.zIndex = '450';
+      clientMarkersRenderer = L.svg({ pane: 'diqaClientPointsPane', padding: 0.5 });
       map.on('zoomend moveend resize', scheduleDiqaAreaLabelCheck);
       map.on('zoomend', () => {
         Object.entries(driverMarkers).forEach(([id,m]) => {
@@ -15445,7 +15449,8 @@ function getClientOrdersHtml(clientId, ordersByClient){
           const marker = L.circleMarker([c.lat, c.lng], {
             radius: 6,
             bubblingMouseEvents: false,
-            renderer: clientMarkersCanvasRenderer
+            pane: 'diqaClientPointsPane',
+            renderer: clientMarkersRenderer
           }).addTo(map);
           marker.bindPopup(popupHtml);
           marker.bringToFront();
