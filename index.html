@@ -1627,7 +1627,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
               <button type="button" id="traccar-test-btn" class="secondary">فحص الاتصال وحفظ التوكن لجميع الأجهزة</button>
               <button type="button" id="traccar-clear-btn" class="secondary">مسح التوكن المشترك</button>
             </div>
-            <p class="small" style="color:#93c5fd">إصدار الربط: DIQA-PERFORMANCE-OPTIMIZATION-V1-20261211 — بعد تحديث النسخة، جرّب توكن جديد من Traccar.</p>
+            <p class="small" style="color:#93c5fd">إصدار الربط: DIQA-PERFORMANCE-OPTIMIZATION-V2-20261212 — بعد تحديث النسخة، جرّب توكن جديد من Traccar.</p>
              <p class="small" id="traccar-test-status" aria-live="polite">يتم تحميل التوكن المشترك تلقائياً من Firebase. تغيير التوكن هنا ينعكس على الأجهزة المفتوحة.</p>
               <div id="traccar-live-diagnostics" class="small" style="margin-top:8px;color:#93c5fd">حالة Traccar: لم يتم فحص الاتصال بعد.</div><div id="traccar-device-mapping" class="small" style="margin-top:8px;line-height:1.8">بعد الاتصال ستظهر أجهزة Traccar هنا، وبإمكان المدير تحديد المندوب المقابل لكل جهاز.</div>
           </div>
@@ -1968,7 +1968,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
     // =========================
     // 1) خله true حتى تعتمد على Traccar للمواقع
     const USE_TRACCAR = true;
-    window.DIQA_BUILD_ID = "DIQA-PERFORMANCE-OPTIMIZATION-V1-20261211";
+    window.DIQA_BUILD_ID = "DIQA-PERFORMANCE-OPTIMIZATION-V2-20261212";
     console.info("DIQA BUILD:", window.DIQA_BUILD_ID);
 
     // ✅ رابط Traccar Web UI/API على Railway
@@ -2619,7 +2619,7 @@ nextDrivers[key] = {
         employeesLocationsCache = nextEmployees;
 
         if (changedDriverIds.length) {
-          renderDriversList();
+          diqaRefreshTeamLiveDetails(changedDriverIds);
           updateManagerAlertAndNotify();
           queueOrdersEtaSync(ordersWorkDate || getActiveWorkDate());
           updateDriverSelfLocationFromCache();
@@ -4758,7 +4758,7 @@ nextDrivers[key] = {
         if(shared.parentElement!==host){const stats=page==='map'?host.querySelector('.area-orders-box'):null;host.insertBefore(shared,stats||null);}
         if(!map)initMap();
         if(diqaAdminMapTiles&&!map.hasLayer(diqaAdminMapTiles))diqaAdminMapTiles.addTo(map);
-        requestAnimationFrame(()=>{if(map&&diqaAdminMapVisible()){map.invalidateSize({pan:false});updateDriverMarkers();updateOrdersOnManagerMap();layoutDriverCardsWithoutOverlap();}});
+        requestAnimationFrame(()=>{if(map&&diqaAdminMapVisible()){map.invalidateSize({pan:false});updateDriverMarkers();updateEmployeeMarkers();updateOrdersOnManagerMap();layoutDriverCardsWithoutOverlap();diqaRefreshAllTrips();}});
       }
       if(page==='home')diqaAdminRefreshHome();
       if(page==='orders'){renderManagerOrdersList();renderManagerClientOrdersByClient();renderManagerDriverBreakdown();if(allDriversFeesBox&&allDriversFeesBox.style.display!=='none')renderAllDriversFeesBox();}
@@ -5060,7 +5060,7 @@ nextDrivers[key] = {
         const changedDriverIds = Array.from(affectedIds).filter(id =>
           previousVisibleKeys[id] !== driverLocationRenderKey(driversLocationsCache[id]));
         if (!changedDriverIds.length) return;
-        renderDriversList();
+        diqaRefreshTeamLiveDetails(changedDriverIds);
         updateDriverMarkers();
         updateManagerAlertAndNotify();
         updateDriverSelfLocationFromCache();
@@ -14325,6 +14325,32 @@ function renderDriversSelect() {
       });
     }
 
+    function diqaUpdateDriverTargetElement(targetEl, id) {
+        const targetInfo = getDriverCurrentTargetInfo(id);
+        if (targetInfo) {
+          const distText = Number.isFinite(Number(targetInfo.distanceM)) ? formatMetersSmart(targetInfo.distanceM) : "—";
+          const prText = targetInfo.priority != null ? ` | أولوية: ${targetInfo.priority}` : "";
+          const trafficText = targetInfo.trafficText ? ` | الطريق: ${escapeHtml(targetInfo.trafficText)}` : "";
+          const html = `🎯 الزبون الحالي: <b>${escapeHtml(targetInfo.clientName)}</b><div class="small">مسافة الطريق: ${escapeHtml(distText)} | السرعة: ${escapeHtml(targetInfo.speedText)} | الوصول المتوقع: ${escapeHtml(targetInfo.etaText)}${trafficText}${targetInfo.etaNote ? ` <span class="small">(${escapeHtml(targetInfo.etaNote)})</span>` : ""}${prText}</div>`;
+          if (targetEl._diqaTargetKey !== html) { targetEl.innerHTML = html; targetEl._diqaTargetKey = html; }
+        } else {
+          const text = "🎯 لا يوجد زبون متوجه له حالياً.";
+          if (targetEl._diqaTargetKey !== text) { targetEl.textContent = text; targetEl._diqaTargetKey = text; }
+        }
+    }
+    function diqaRefreshTeamLiveDetails(changedIds) {
+      if (!driversListDiv || !diqaAdminVisible("team")) return;
+      const affected = new Set(changedIds.map(String));
+      driversListDiv.querySelectorAll("[data-diqa-driver-id]").forEach(row => {
+        const id = row.dataset.diqaDriverId;
+        if (!affected.has(id)) return;
+        const status = row.querySelector("[data-diqa-driver-location-status]");
+        const target = row.querySelector("[data-diqa-live-target]");
+        if (status) updateDriverLocationStatusElement(status, id, driversLocationsCache[id]);
+        if (target) diqaUpdateDriverTargetElement(target, id);
+      });
+    }
+
     function renderDriversList() {
       if (!diqaAdminVisible("team")) return;
       diqaUnobserveLazyPortraits(driversListDiv);
@@ -14366,17 +14392,10 @@ function renderDriversSelect() {
         shiftEl.innerHTML = `نوع الدوام: <b>${escapeHtml(shiftLabel)}</b>`;
         left.appendChild(shiftEl);
 
-        const targetInfo = getDriverCurrentTargetInfo(id);
         const targetEl = document.createElement("div");
         targetEl.className = "small";
-        if (targetInfo) {
-          const distText = Number.isFinite(Number(targetInfo.distanceM)) ? formatMetersSmart(targetInfo.distanceM) : "—";
-          const prText = targetInfo.priority != null ? ` | أولوية: ${targetInfo.priority}` : "";
-          const trafficText = targetInfo.trafficText ? ` | الطريق: ${escapeHtml(targetInfo.trafficText)}` : "";
-          targetEl.innerHTML = `🎯 الزبون الحالي: <b>${escapeHtml(targetInfo.clientName)}</b><div class="small">مسافة الطريق: ${escapeHtml(distText)} | السرعة: ${escapeHtml(targetInfo.speedText)} | الوصول المتوقع: ${escapeHtml(targetInfo.etaText)}${trafficText}${targetInfo.etaNote ? ` <span class="small">(${escapeHtml(targetInfo.etaNote)})</span>` : ""}${prText}</div>`;
-        } else {
-          targetEl.textContent = "🎯 لا يوجد زبون متوجه له حالياً.";
-        }
+        targetEl.dataset.diqaLiveTarget = "1";
+        diqaUpdateDriverTargetElement(targetEl, id);
         left.appendChild(targetEl);
 
         const editNameBtn = document.createElement("button");
@@ -14946,7 +14965,7 @@ function renderDriversSelect() {
     function diqaRefreshSelectedTrip(){diqaRefreshAllTrips();}
     let diqaAllRoutesTimer=null;
     function diqaRefreshAllTrips(){
-      if(!map||!(currentSessionRole==='manager'||currentSessionRole==='limited_manager'))return;
+      if(!map||!diqaAdminMapVisible())return;
       for(const id of Array.from(diqaTripLayers.keys())){
         if(!driversLocationsCache[id]||!Object.prototype.hasOwnProperty.call(driversMetaCache||{},id)||
            (()=>{const st=calcLiveState((driversLocationsCache[id]||{}).updatedAt);return !st.isOnline&&!st.isWarn;})())diqaClearManagerTrip(id);
@@ -14959,7 +14978,7 @@ function renderDriversSelect() {
       diqaUpdateTripLegend();
     }
     function diqaScheduleAllTrips(){
-      if(diqaAllRoutesTimer)return;
+      if(!diqaAdminMapVisible()||diqaAllRoutesTimer)return;
       diqaAllRoutesTimer=setTimeout(()=>{diqaAllRoutesTimer=null;diqaRefreshAllTrips();},300);
     }
 
@@ -15321,7 +15340,7 @@ function renderDriversSelect() {
     }
 
     function updateDriverMarkers() {
-      if (!map) return;
+      if (!map || !diqaAdminMapVisible()) return;
       let groupingChanged = false;
       let locationsChanged = false;
 
@@ -15347,9 +15366,12 @@ function renderDriversSelect() {
         // Stale position is still useful as last known location (gray marker).
 
         const liveState = st.isOnline ? "online" : (st.isWarn ? "warn" : "offline");
+        const routeState = calcLiveState(loc.updatedAt);
+        const routeEligible = routeState.isOnline || routeState.isWarn;
         const driverName = (driversMetaCache[id] && driversMetaCache[id].name) || loc.name || id;
         const photo = diqaPhotoSrc('driver', id) || '';
-        const iconKey = JSON.stringify([liveState, driverName, photo]);
+        // Do not serialize large base64 portraits on every location tick.
+        const iconKey = JSON.stringify([liveState, driverName]);
 
         const acc = loc.accuracy ? Math.round(loc.accuracy) : null;
         const accText = acc ? `<br/>الدقة: ±${acc}m` : "";
@@ -15377,6 +15399,8 @@ function renderDriversSelect() {
           marker._diqaOwnPopup = popupHtml;
           marker._diqaPopupKey = popupKey;
           marker._diqaIconKey = iconKey;
+          marker._diqaPhoto = photo;
+          marker._diqaRouteEligible = routeEligible;
           marker._diqaLat = loc.lat;
           marker._diqaLng = loc.lng;
           driverMarkers[id] = marker;
@@ -15384,6 +15408,10 @@ function renderDriversSelect() {
           locationsChanged = true;
         } else {
           const marker = driverMarkers[id];
+          if (marker._diqaRouteEligible !== routeEligible) {
+            marker._diqaRouteEligible = routeEligible;
+            locationsChanged = true;
+          }
           if (marker.options) marker.options.title = driverName;
           if (marker._icon) marker._icon.title = driverName;
           if (marker._diqaLat !== loc.lat || marker._diqaLng !== loc.lng) {
@@ -15399,11 +15427,12 @@ function renderDriversSelect() {
             marker._diqaOwnPopup = popupHtml;
             marker._diqaPopupKey = popupKey;
             marker.setPopupContent(popupHtml);
-            locationsChanged = true;
           }
-          if (marker._diqaIconKey !== iconKey) {
+          if (marker._diqaIconKey !== iconKey || marker._diqaPhoto !== photo) {
+            if (marker._diqaIconKey !== iconKey) locationsChanged = true;
             marker.setIcon(makeDriverIcon(liveState, driverName, id));
             marker._diqaIconKey = iconKey;
+            marker._diqaPhoto = photo;
             groupingChanged = true;
           }
         }
@@ -15441,7 +15470,7 @@ function renderDriversSelect() {
     }
 
     function updateEmployeeMarkers() {
-      if (!map) return;
+      if (!map || !diqaAdminMapVisible()) return;
 
       // remove stale / missing
       Object.keys(employeeMarkers).forEach(id => {
