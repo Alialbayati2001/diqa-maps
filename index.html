@@ -1211,6 +1211,17 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
 #manager-card .diqa-admin-title{margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #334155;color:#e2e8f0}
 #manager-card .diqa-admin-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0}
 #manager-card .diqa-admin-kpi{padding:14px;text-align:right;background:#172337;border:1px solid #334155;border-radius:11px;color:#e2e8f0;margin:0;min-width:0;white-space:normal}
+#manager-card [data-admin-summary][aria-expanded="true"]{border-color:#38bdf8;background:#15364a}
+#manager-card [data-admin-original][hidden],#manager-card #diqa-admin-quick-summary[hidden],#manager-card #diqa-quick-empty[hidden]{display:none!important}
+#manager-card #diqa-admin-quick-summary{margin:14px 0;padding:14px;background:#172337;border:1px solid #334155;border-radius:12px}
+#manager-card .diqa-quick-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#manager-card .diqa-quick-head h3{margin:0;color:#e2e8f0}
+#manager-card .diqa-quick-head button{width:auto;margin:0}
+#manager-card .diqa-quick-scroll{overflow:auto;max-height:55vh}
+#manager-card .diqa-quick-table{width:100%;border-collapse:collapse;text-align:right;font-size:13px;min-width:520px}
+#manager-card .diqa-quick-table th,#manager-card .diqa-quick-table td{padding:10px 8px;border-bottom:1px solid #334155;vertical-align:top}
+#manager-card .diqa-quick-table th{position:sticky;top:0;background:#172337;color:#7dd3fc;z-index:1;white-space:nowrap}
+#manager-card .diqa-quick-green{color:#86efac}#manager-card .diqa-quick-yellow{color:#fcd34d}#manager-card .diqa-quick-red{color:#fca5a5}#manager-card .diqa-quick-muted{color:#94a3b8}
 #manager-card .diqa-admin-kpi strong{display:block;color:#7dd3fc;font-size:23px;margin-top:8px;overflow-wrap:anywhere}
 #manager-card .diqa-admin-count{background:#b91c1c;color:white;border-radius:20px;padding:2px 7px;font-size:11px;margin-inline-start:auto}
 #manager-card .diqa-admin-secondary{margin-top:16px;border:1px solid #334155;border-radius:10px;padding:10px}
@@ -1267,7 +1278,13 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
 <button type="button" data-admin-go="messages" aria-current="false"> <span aria-hidden="true">✉️</span> الرسائل <span id="diqa-admin-chat-badge" hidden></span></button>
 <button type="button" data-admin-go="settings" aria-current="false"> <span aria-hidden="true">⚙️</span> إعدادات النظام</button>
 </nav><main class="diqa-admin-content"><h2 id="diqa-admin-section-title" class="diqa-admin-title">الرئيسية</h2><section class="diqa-admin-panel" data-admin-panel="home"  hidden>
-<p class="small">نظرة مختصرة على العمل حسب التاريخ المختار. اضغط على أي بطاقة لفتح القسم.</p><div class="diqa-admin-kpis"><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >طلبات اليوم المختار<strong id="diqa-admin-kpi-orders">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >تم التسليم<strong id="diqa-admin-kpi-delivered">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >قيد التوصيل<strong id="diqa-admin-kpi-active">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="returns" >الرواجع<strong id="diqa-admin-kpi-returns">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="map" >المندوبون المتصلون<strong id="diqa-admin-kpi-online">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="map" >طلبات متأخرة<strong id="diqa-admin-kpi-late">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >المبالغ غير المستلمة<strong id="diqa-admin-kpi-cash">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="attendance" >مندوبون سجّلوا حضورًا<strong id="diqa-admin-kpi-attendance">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="attendance" data-admin-original="true" >طلبات إجازة جديدة<strong id="diqa-admin-kpi-leave">—</strong></button></div>
+<p class="small">نظرة مختصرة على العمل حسب التاريخ المختار. اضغط على بطاقات التوصيل والاتصال والحضور لعرض الملخص هنا، أو على باقي البطاقات لفتح القسم.</p><div class="diqa-admin-kpis"><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >طلبات اليوم المختار<strong id="diqa-admin-kpi-orders">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >تم التسليم<strong id="diqa-admin-kpi-delivered">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-summary="active" aria-expanded="false" aria-controls="diqa-admin-quick-summary" >قيد التوصيل<strong id="diqa-admin-kpi-active">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="returns" >الرواجع<strong id="diqa-admin-kpi-returns">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-summary="online" aria-expanded="false" aria-controls="diqa-admin-quick-summary" >المندوبون المتصلون<strong id="diqa-admin-kpi-online">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-summary="late" aria-expanded="false" aria-controls="diqa-admin-quick-summary" >طلبات متأخرة<strong id="diqa-admin-kpi-late">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="orders" >المبالغ غير المستلمة<strong id="diqa-admin-kpi-cash">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-summary="attendance" aria-expanded="false" aria-controls="diqa-admin-quick-summary" >مندوبون سجّلوا حضورًا<strong id="diqa-admin-kpi-attendance">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-summary="employees" data-admin-original="true" aria-expanded="false" aria-controls="diqa-admin-quick-summary">موظفون سجّلوا حضورًا<strong id="diqa-admin-kpi-employees">—</strong></button><button type="button" class="diqa-admin-kpi" data-admin-go="attendance" data-admin-original="true" >طلبات إجازة جديدة<strong id="diqa-admin-kpi-leave">—</strong></button></div>
+<div id="diqa-admin-quick-summary" hidden>
+  <div class="diqa-quick-head"><h3 id="diqa-quick-title"></h3><button type="button" class="secondary" data-admin-summary-close>إغلاق ×</button></div>
+  <p id="diqa-quick-note" class="small"></p>
+  <div class="diqa-quick-scroll"><table class="diqa-quick-table"><thead id="diqa-quick-columns"></thead><tbody id="diqa-quick-rows"></tbody></table></div>
+  <p id="diqa-quick-empty" class="small" hidden></p>
+</div>
 </section>
 <section class="diqa-admin-panel" data-admin-panel="map"  hidden>
           <h3>الخريطة</h3>
@@ -4617,14 +4634,101 @@ nextDrivers[key] = {
     function diqaAdminIsManager(){return currentSessionRole==='manager'||currentSessionRole==='limited_manager';}
     function diqaAdminVisible(page){return diqaAdminIsManager() && !managerCard.classList.contains('hidden') && diqaAdminPage===page;}
     function diqaAdminMapVisible(){return diqaAdminVisible('map')||diqaAdminVisible('settings')||(diqaAdminVisible('clients')&&diqaAdminClientMap);}
+    // Home quick summaries: read-only, use existing caches and existing refresh events.
+    let diqaQuickMode = '', diqaQuickSignature = '';
+    function diqaQuickAttendanceRows(isEmployees){
+      const meta = isEmployees ? employeesMetaCache : driversMetaCache;
+      const cache = isEmployees ? empAttendanceCache : attendanceCache;
+      const date = isEmployees ? empAttendanceDateKey : attendanceDateKey;
+      if (date !== getWorkDateByKey(managerDaySelect.value || 'today')) return [];
+      return Object.keys(meta || {}).map(id=>{
+        const doc = (cache || {})[id];
+        if (!doc) return null;
+        const sessions = normalizeSessions(doc).filter(x=>x && tsToMs(x.inAt));
+        if (!sessions.length) return null;
+        sessions.sort((a,b)=>tsToMs(a.inAt)-tsToMs(b.inAt));
+        const last = sessions[sessions.length-1];
+        return {id,doc,first:sessions[0].inAt,last,open:sessions.some(x=>!x.outAt),name:(isEmployees?doc.employeeName:doc.driverName)||(meta[id]||{}).name||id};
+      }).filter(Boolean).sort((a,b)=>tsToMs(a.first)-tsToMs(b.first));
+    }
+    function diqaQuickOrderStatus(order){
+      if (ordersWorkDate !== getWorkDateByKey('today')) return {state:order.status==='nearby'?'قريب (آخر حالة مسجلة)':'لم يتم التسليم',eta:'— (يوم سابق)',color:'muted'};
+      const id = String(order.assignedDriverId || '');
+      const loc = id ? driversLocationsCache[id] : null;
+      const validPoint = p=>p && p.lat!=null && p.lng!=null && p.lat!=='' && p.lng!=='' && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) && Math.abs(Number(p.lat))<=90 && Math.abs(Number(p.lng))<=180;
+      if (!id) return {state:'غير معيّن لمندوب',eta:'غير متاح',color:'muted'};
+      if (!validPoint(order)) return {state:'موقع الزبون غير متوفر',eta:'غير متاح',color:'muted'};
+      if (!validPoint(loc) || !getDriverConnectionState(id,loc).isOnline || !calcLiveState(loc.updatedAt).isOnline){
+        return {state:order.status==='nearby'?'آخر حالة: قريب — الموقع غير حديث':'لم يتم التسليم — الموقع غير حديث',eta:'غير متاح',color:'red'};
+      }
+      const distance = haversineMeters(Number(loc.lat),Number(loc.lng),Number(order.lat),Number(order.lng));
+      if (distance <= DELIVERY_ALLOWED_METERS) return {state:'وصل إلى نطاق الزبون — لم يؤكد التسليم',eta:'الآن / قريب جداً',color:'green'};
+      // Reuse cached road ETA when available; never start an extra routing request.
+      const rawSpeed = loc.traccarSpeedKmh ?? loc.computedSpeedKmh ?? loc.speedKmh;
+      const speed = rawSpeed == null ? null : normalizePreferredMotoSpeed(rawSpeed);
+      const saved = order.etaMinutes == null || order.etaMinutes==='' ? NaN : Number(order.etaMinutes);
+      const cached = getCachedDriverRouteInfo(id,order.id,order.lat,order.lng);
+      const cachedMin = cached && cached.etaMin != null ? Number(cached.etaMin) : NaN;
+      const frozen = speed===0 && Number.isFinite(saved) && saved>0;
+      const mins = frozen ? saved : (Number.isFinite(cachedMin)&&cachedMin>0 ? cachedMin : calcEtaMinutes(distance,getPreferredDriverSpeedKmh(loc),ETA_FALLBACK_SPEED_KMH));
+      const eta = mins!=null && Number.isFinite(Number(mins)) && Number(mins)>0 ? 'حوالي '+formatEtaMinutes(Math.max(1,Math.round(Number(mins))))+(frozen?' (تقدير مثبت)':'') : 'غير متاح';
+      return {state:(speed===0?'لم يصل — المندوب متوقف أو بطيء':'لم يصل — قيد التوصيل')+' ('+formatMetersSmart(distance)+')',eta,color:'yellow'};
+    }
+    function diqaQuickClose(){
+      diqaQuickMode='';diqaQuickSignature='';
+      document.getElementById('diqa-admin-quick-summary').hidden=true;
+      managerCard.querySelectorAll('[data-admin-summary]').forEach(b=>b.setAttribute('aria-expanded','false'));
+    }
+    function diqaQuickRender(active,late,online,driverAtt,employeeAtt){
+      if(!diqaQuickMode)return;
+      if(diqaQuickMode==='employees'&&!canSeeEmployeesAttendanceSection()){diqaQuickClose();return;}
+      const mode=diqaQuickMode, panel=document.getElementById('diqa-admin-quick-summary');
+      const labels={active:'الطلبات قيد التوصيل',late:'الطلبات المتأخرة',online:'المندوبون المتصلون الآن',attendance:'المندوبون الذين سجلوا حضوراً',employees:'الموظفون الذين سجلوا حضوراً'};
+      let columns=[],rows=[],note='';
+      const colorCell=(text,color)=>`<span class="diqa-quick-${color}">${escapeHtml(text)}</span>`;
+      const plain=text=>escapeHtml(String(text??'—'));
+      if(mode==='active'||mode==='late'){
+        const list=mode==='late'?late:active;
+        columns=['#','الزبون','المندوب','مدة منذ تسجيل الطلب','حالة الوصول','الوصول المتوقع'];
+        note='التاريخ: '+getWorkDateByKey(managerDaySelect.value||'today')+' — التقدير من موقع المندوب إلى الزبون مباشرة، ولا يضمن ترتيب محطات التوصيل. الوصول إلى النطاق لا يعني تسليم الطلب.';
+        rows=list.map((o,i)=>{
+          const st=diqaQuickOrderStatus(o), age=getOrderDelayMs(o);
+          return [plain(i+1),plain(o.clientName||'زبون'),plain(o.assignedDriverName||driverNameById(o.assignedDriverId)),mode==='late'?colorCell(formatDelayDuration(age),'red'):plain(age?formatDelayDuration(age):'—'),colorCell(st.state,st.color),plain(st.eta)];
+        });
+      }else if(mode==='online'){
+        columns=['#','اسم المندوب','الاتصال ومصدر التتبع','آخر تحديث للموقع','طلبات قيد التوصيل'];
+        note='الاتصال مباشر الآن بغض النظر عن تاريخ الطلبات المختار. عدد الطلبات حسب التاريخ المختار.';
+        rows=online.map((id,i)=>{const loc=driversLocationsCache[id];return [plain(i+1),plain(driverNameById(id)),colorCell(getDriverConnectionLabel(id,loc),'green'),plain(getDriverLastSeenText(loc&&loc.updatedAt)),plain(active.filter(o=>String(o.assignedDriverId||'')===String(id)).length)];});
+      }else{
+        const list=mode==='employees'?employeeAtt:driverAtt;
+        columns=['#','الاسم','أول حضور','آخر خروج','مدة الدوام','الحالة'];
+        note='التاريخ: '+getWorkDateByKey(managerDaySelect.value||'today')+' — يشمل كل من سجل حضوراً حتى لو أنهى الدوام، مرتبين من الأقدم حضوراً.';
+        rows=list.map((r,i)=>[plain(i+1),plain(r.name),plain(formatTime(r.first)),plain(r.last.outAt?formatTime(r.last.outAt):'—'),plain(formatDuration(getDocWorkedMs(r.doc))),colorCell(r.open?'دوام مستمر':'أنهى الدوام',r.open?'green':'muted')]);
+      }
+      const signature=JSON.stringify([mode,columns,rows,note]);
+      if(signature!==diqaQuickSignature){
+        document.getElementById('diqa-quick-title').textContent=labels[mode]+' ('+rows.length+')';
+        document.getElementById('diqa-quick-note').textContent=note;
+        document.getElementById('diqa-quick-columns').innerHTML='<tr>'+columns.map(c=>'<th scope="col">'+escapeHtml(c)+'</th>').join('')+'</tr>';
+        document.getElementById('diqa-quick-rows').innerHTML=rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('');
+        const empty=document.getElementById('diqa-quick-empty');empty.hidden=!!rows.length;empty.textContent='لا توجد سجلات في هذا الملخص حالياً.';
+        diqaQuickSignature=signature;
+      }
+      panel.hidden=false;
+    }
     function diqaAdminRefreshHome(){
       if(!diqaAdminVisible('home'))return;
       const entries=Object.values(ordersCache||{}).filter(Boolean), ids=Object.keys(driversMetaCache||{});
-      const values={orders:entries.length,delivered:entries.filter(o=>o.status==='delivered').length,active:entries.filter(o=>o.status==='registered'||o.status==='nearby').length,returns:entries.filter(isOrderReturnLike).length,online:ids.filter(id=>getDriverConnectionState(id,driversLocationsCache[id]).isOnline).length+' / '+ids.length,late:uniqueOrdersById(getDelayedOrdersList()).length,cash:document.getElementById('manager-uncollected-sum')?.textContent||'—',attendance:ids.filter(id=>{const a=attendanceCache[id];return a&&(a.checkInAt||normalizeSessions(a).some(s=>s.inAt));}).length,leave:currentSessionRole==='manager'?diqaLeaveEntries(diqaLeaveManagerData).filter(([,r])=>r.status==='pending').length:0};
+      const active=Object.entries(ordersCache||{}).filter(([,o])=>o&&(o.status==='registered'||o.status==='nearby')).map(([id,o])=>({...o,id})).sort((a,b)=>getOrderDelayMs(b)-getOrderDelayMs(a));
+      const late=uniqueOrdersById(getDelayedOrdersList());
+      const online=ids.filter(id=>getDriverConnectionState(id,driversLocationsCache[id]).isOnline).sort((a,b)=>driverNameById(a).localeCompare(driverNameById(b),'ar'));
+      const driverAtt=diqaQuickAttendanceRows(false),employeeAtt=canSeeEmployeesAttendanceSection()?diqaQuickAttendanceRows(true):[];
+      const values={orders:entries.length,delivered:entries.filter(o=>o.status==='delivered').length,active:active.length,returns:entries.filter(isOrderReturnLike).length,online:online.length+' / '+ids.length,late:late.length,cash:document.getElementById('manager-uncollected-sum')?.textContent||'—',attendance:driverAtt.length,employees:employeeAtt.length,leave:currentSessionRole==='manager'?diqaLeaveEntries(diqaLeaveManagerData).filter(([,r])=>r.status==='pending').length:0};
       // Same uncollected rules as existing accounting view; update the small total independently.
       const sum=entries.filter(o=>o.status==='delivered'&&o.cashCollected!==true&&!isReplacementOrder(o)).reduce((n,o)=>n+(Number.isFinite(Number(o.deliveredCash))?Number(o.deliveredCash):0),0);
       values.cash=formatIQD(sum);
       for(const [k,v] of Object.entries(values)){const el=document.getElementById('diqa-admin-kpi-'+k);if(el&&el.textContent!==String(v))el.textContent=String(v);}
+      diqaQuickRender(active,late,online,driverAtt,employeeAtt);
     }
     function diqaAdminUpdateLeaveBadge(){
       const badge=document.getElementById('diqa-admin-leave-badge');if(!badge)return;
@@ -4635,6 +4739,7 @@ nextDrivers[key] = {
       if(!diqaAdminIsManager()||!Object.prototype.hasOwnProperty.call(diqaAdminTitles,page))return;
       if(page==='messages'&&currentSessionRole!=='manager')page='home';
       if(page!==diqaAdminPage){
+        diqaQuickClose();
         if(diqaAdminPage==='messages'){diqaChatClose();diqaManagerReviewStop();diqaPeopleList?.replaceChildren();}
         if(diqaAdminPage==='returns'){diqaReturnArchive=null;diqaReturnArchiveSeq++;}
         if(diqaAdminPage==='clients'&&pickingClientLocation)stopPickClientLocation();
@@ -4670,7 +4775,18 @@ nextDrivers[key] = {
       diqaAdminUpdateLeaveBadge();
       if(opts.scroll)document.getElementById('diqa-admin-section-title').scrollIntoView({block:'start',behavior:'auto'});
     }
-    managerCard.addEventListener('click',e=>{const b=e.target.closest('[data-admin-go]');if(b&&!b.hidden)diqaAdminOpen(b.dataset.adminGo,{scroll:true});});
+    managerCard.addEventListener('click',e=>{
+      if(e.target.closest('[data-admin-summary-close]')){diqaQuickClose();return;}
+      const quick=e.target.closest('[data-admin-summary]');
+      if(quick){
+        if(!diqaAdminVisible('home')||quick.hidden||(quick.dataset.adminSummary==='employees'&&!canSeeEmployeesAttendanceSection()))return;
+        if(diqaQuickMode===quick.dataset.adminSummary){diqaQuickClose();return;}
+        diqaQuickMode=quick.dataset.adminSummary;diqaQuickSignature='';
+        managerCard.querySelectorAll('[data-admin-summary]').forEach(b=>b.setAttribute('aria-expanded',String(b===quick)));
+        diqaAdminRefreshHome();return;
+      }
+      const b=e.target.closest('[data-admin-go]');if(b&&!b.hidden)diqaAdminOpen(b.dataset.adminGo,{scroll:true});
+    });
     window.diqaAdminOpen=diqaAdminOpen;
 
     const driverCard = document.getElementById("driver-card");
@@ -16021,6 +16137,7 @@ function addEmployee(){
     };
 
     logoutManagerBtn.onclick = () => {
+      diqaQuickClose();
       stopAutoCleanup();
       stopAutoAttendanceDailyDownload();
       diqaSocialStop();
