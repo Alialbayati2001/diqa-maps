@@ -1631,7 +1631,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
               <button type="button" id="traccar-test-btn" class="secondary">فحص الاتصال وحفظ التوكن لجميع الأجهزة</button>
               <button type="button" id="traccar-clear-btn" class="secondary">مسح التوكن المشترك</button>
             </div>
-            <p class="small" style="color:#93c5fd">إصدار الربط: DIQA-PERFORMANCE-OPTIMIZATION-V3-20261212 — بعد تحديث النسخة، جرّب توكن جديد من Traccar.</p>
+            <p class="small" style="color:#93c5fd">إصدار الربط: DIQA-PERFORMANCE-OPTIMIZATION-V4-20261212 — بعد تحديث النسخة، جرّب توكن جديد من Traccar.</p>
              <p class="small" id="traccar-test-status" aria-live="polite">يتم تحميل التوكن المشترك تلقائياً من Firebase. تغيير التوكن هنا ينعكس على الأجهزة المفتوحة.</p>
               <div id="traccar-live-diagnostics" class="small" style="margin-top:8px;color:#93c5fd">حالة Traccar: لم يتم فحص الاتصال بعد.</div><div id="traccar-device-mapping" class="small" style="margin-top:8px;line-height:1.8">بعد الاتصال ستظهر أجهزة Traccar هنا، وبإمكان المدير تحديد المندوب المقابل لكل جهاز.</div>
           </div>
@@ -1972,7 +1972,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
     // =========================
     // 1) خله true حتى تعتمد على Traccar للمواقع
     const USE_TRACCAR = true;
-    window.DIQA_BUILD_ID = "DIQA-PERFORMANCE-OPTIMIZATION-V3-20261212";
+    window.DIQA_BUILD_ID = "DIQA-PERFORMANCE-OPTIMIZATION-V4-20261212";
     console.info("DIQA BUILD:", window.DIQA_BUILD_ID);
 
     // ✅ رابط Traccar Web UI/API على Railway
@@ -4740,9 +4740,22 @@ nextDrivers[key] = {
       const count=currentSessionRole==='manager'?diqaLeaveEntries(diqaLeaveManagerData).filter(([,r])=>r.status==='pending').length:0;
       badge.hidden=!count;badge.textContent=count?String(count):'';
     }
+    // V4: yield to the first paint after user navigation; cancel stale view jobs.
+    let diqaV4NavigationGeneration=0;
+    function diqaV4RenderNavigation(page, jobs, defer, generation){
+      if(!defer){for(const job of jobs)job();return;}
+      const next=()=>{
+        if(generation!==diqaV4NavigationGeneration||!diqaAdminVisible(page)||!jobs.length)return;
+        const job=jobs.shift();
+        try{job();}catch(e){console.error('DIQA section render:',e);}
+        if(jobs.length)requestAnimationFrame(()=>setTimeout(next,0));
+      };
+      requestAnimationFrame(()=>setTimeout(next,0));
+    }
     function diqaAdminOpen(page,opts={}){
       if(!diqaAdminIsManager()||!Object.prototype.hasOwnProperty.call(diqaAdminTitles,page))return;
       if(page==='messages'&&currentSessionRole!=='manager')page='home';
+      const navigationGeneration=++diqaV4NavigationGeneration;
       if(page!==diqaAdminPage){
         diqaQuickClose();
         if(diqaAdminPage==='messages'){diqaChatClose();diqaManagerReviewStop();diqaPeopleList?.replaceChildren();}
@@ -4766,7 +4779,11 @@ nextDrivers[key] = {
         requestAnimationFrame(()=>{if(map&&diqaAdminMapVisible()){map.invalidateSize({pan:false});updateDriverMarkers();updateEmployeeMarkers();updateOrdersOnManagerMap();layoutDriverCardsWithoutOverlap();diqaRefreshAllTrips();}});
       }
       if(page==='home')diqaAdminRefreshHome();
-      if(page==='orders'){renderManagerOrdersList();renderManagerClientOrdersByClient();renderManagerDriverBreakdown();if(allDriversFeesBox&&allDriversFeesBox.style.display!=='none')renderAllDriversFeesBox();}
+      if(page==='orders')diqaV4RenderNavigation(page,[
+        ()=>{renderManagerOrdersList();renderManagerClientOrdersByClient();},
+        ()=>renderManagerDriverBreakdown(),
+        ()=>{if(allDriversFeesBox&&allDriversFeesBox.style.display!=='none')renderAllDriversFeesBox();}
+      ],opts.deferRender,navigationGeneration);
       if(page==='returns'){renderManagerReturnedAll();if(document.getElementById('diqa-return-audit-scope').value==='all')diqaLoadReturnArchive();}
       if(page==='map')renderAreaOrdersSummary();
       if(page==='team'){renderDriversList();renderEmployeesList();}
@@ -4790,7 +4807,7 @@ nextDrivers[key] = {
         managerCard.querySelectorAll('[data-admin-summary]').forEach(b=>b.setAttribute('aria-expanded',String(b===quick)));
         diqaAdminRefreshHome();return;
       }
-      const b=e.target.closest('[data-admin-go]');if(b&&!b.hidden)diqaAdminOpen(b.dataset.adminGo,{scroll:true});
+      const b=e.target.closest('[data-admin-go]');if(b&&!b.hidden)diqaAdminOpen(b.dataset.adminGo,{scroll:true,deferRender:true});
     });
     window.diqaAdminOpen=diqaAdminOpen;
 
@@ -5878,8 +5895,8 @@ function openInGoogleMaps(lat, lng) {
       return manual.concat(auto);
     }
 
-    function getDriverVisualTargetOrderId(){
-      const active = getDriverActiveOrdersSorted();
+    function getDriverVisualTargetOrderId(sortedActive){
+      const active = sortedActive || getDriverActiveOrdersSorted();
       if (driverFocusOrderId && active.some(x => String(x.id || "") === String(driverFocusOrderId))) return String(driverFocusOrderId);
       const first = active[0];
       return first ? String(first.id || "") : null;
@@ -7882,7 +7899,8 @@ function renderDriverAttendanceBox(tickOnly=false){
       }
 
       // إذا أول مرة، خلّها تلحق موقعه شوي (بدون ازعاج)
-      if (latlngs.length === 1){
+      if (latlngs.length >= 1 && !driverSelfMarker._diqaV4InitialCentered){
+        driverSelfMarker._diqaV4InitialCentered=true;
         driverMap.setView([lat, lng], Math.max(driverMap.getZoom(), 14));
       }
     }
@@ -10035,14 +10053,21 @@ function subscribeEmployees(){
     // A GPS fix only affects live order distances, map overlays, and ETA labels.
     // Keep rankings, reports, returned-order summaries, and area totals out of
     // the high-frequency location update path.
+    let diqaV4LocationUiFrame=null;
     function refreshLocationDependentOrdersUI(){
-      updateOrdersOnManagerMap();
-      updateOrdersOnDriverMap();
-      updateDriverOrderMarkers();
-      if (driverRouteLine) buildDriverRouteOnMap({ silent:true });
-      renderManagerOrdersList();
-      renderDriverOrdersLists();
-      renderManagerClientOrdersByClient();
+      if(diqaV4LocationUiFrame!==null)return;
+      diqaV4LocationUiFrame=requestAnimationFrame(()=>{
+        diqaV4LocationUiFrame=null;
+        if(!currentSessionRole)return;
+        updateOrdersOnManagerMap();
+        updateOrdersOnDriverMap();
+        updateDriverOrderMarkers();
+        if(driverRouteLine)buildDriverRouteOnMap({silent:true});
+        // These three tabs contain only completed/returned orders, not live ETAs.
+        if(!['uncollected','collected','returned'].includes(managerOrdersTab))renderManagerOrdersList();
+        renderDriverOrdersLists();
+        renderManagerClientOrdersByClient();
+      });
     }
 
     function refreshOrdersUIAndMap(){
@@ -11263,7 +11288,7 @@ function subscribeEmployees(){
       let cursor=container.firstElementChild;
       for(const fresh of rows){
         const previous=old.get(fresh._diqaV1RowId);
-        const node=previous&&previous._diqaV1RowData===fresh._diqaV1RowData&&previous.outerHTML===fresh.outerHTML?previous:fresh;
+        const node=previous&&(previous===fresh||(previous._diqaV1RowData===fresh._diqaV1RowData&&previous.outerHTML===fresh.outerHTML))?previous:fresh;
         retained.add(node);
         if(node!==cursor)container.insertBefore(node,cursor);
         cursor=node.nextElementSibling;
@@ -11348,6 +11373,13 @@ function subscribeEmployees(){
         return;
       }
       const rows=[];
+      const existingRows=new Map(Array.from(managerOrdersList.children).map(n=>[n._diqaV1RowId,n]));
+      const nearestByDriver=new Map();
+      const isNearestInRender=(orderId,driverId)=>{
+        if(!orderId||!driverId)return false;
+        if(!nearestByDriver.has(driverId))nearestByDriver.set(driverId,getNearestActiveOrderIdForDriver(driverId));
+        return String(nearestByDriver.get(driverId)||'')===String(orderId);
+      };
       list.forEach(x=>{
         const item = document.createElement("div");
         item.className = "list-item";
@@ -11376,7 +11408,7 @@ function subscribeEmployees(){
                 : ` | الوصول المتوقع: ${formatEtaMinutes(Number(etaInfo.etaMin))}`;
             }
             if (Number.isFinite(Number(etaInfo.speedKmh))) extra += ` | السرعة: ${formatSpeedKmh(etaInfo.speedKmh)}`;
-            if (isNearestActiveOrderForDriver(x.id, x.assignedDriverId)) extra += ` | الأقرب لهذا المندوب الآن`;
+            if (isNearestInRender(x.id, x.assignedDriverId)) extra += ` | الأقرب لهذا المندوب الآن`;
           }
         }
 
@@ -11406,6 +11438,16 @@ function subscribeEmployees(){
           extra += ` | قريب ✅`;
         }
 
+        const previous=existingRows.get(String(x.id));
+        const rowData=JSON.stringify(x);
+        const priorMeta=previous?.firstElementChild?.querySelector('.small');
+        const priorDelay=priorMeta?.querySelector('[data-diqa-order-delay-label]');
+        if(previous&&previous._diqaV4Tab===tab&&previous._diqaV1RowData===rowData&&priorDelay&&priorMeta.firstChild?.nodeType===3){
+          if(priorMeta.firstChild.nodeValue!==extra)priorMeta.firstChild.nodeValue=extra;
+          const delayText=isOrderDelayed(x)?` | ${getOrderDelayedLabel(x)}`:'';
+          if(priorDelay.textContent!==delayText)priorDelay.textContent=delayText;
+          rows.push(previous);return;
+        }
         meta.textContent = extra;
         const delayLabel = document.createElement('span');
         delayLabel.setAttribute('data-diqa-order-delay-label', String(x.id));
@@ -11476,6 +11518,7 @@ function subscribeEmployees(){
 
         item.appendChild(left);
         item.appendChild(right);
+        item._diqaV4Tab=tab;
         rows.push(diqaV1MarkRow(item,x));
       });
       diqaV1ReconcileRows(managerOrdersList,rows);
@@ -13635,6 +13678,12 @@ function subscribeEmployees(){
         return;
       }
       const rows=[];
+      const nearestByDriver=new Map();
+      const isNearestInRender=(orderId,driverId)=>{
+        if(!orderId||!driverId)return false;
+        if(!nearestByDriver.has(driverId))nearestByDriver.set(driverId,getNearestActiveOrderIdForDriver(driverId));
+        return String(nearestByDriver.get(driverId)||'')===String(orderId);
+      };
       list.forEach(x=>{
         const item = document.createElement("div");
         item.className = "list-item";
@@ -13667,7 +13716,7 @@ function subscribeEmployees(){
                   : ` | الوصول المتوقع: ${formatEtaMinutes(Number(etaInfo.etaMin))}`;
               }
               if (Number.isFinite(Number(etaInfo.speedKmh))) stTxt += ` | السرعة: ${formatSpeedKmh(etaInfo.speedKmh)}`;
-              if (isNearestActiveOrderForDriver(x.id, x.assignedDriverId)) stTxt += ` | هذا الزبون الأقرب على هذا المندوب الآن`;
+              if (isNearestInRender(x.id, x.assignedDriverId)) stTxt += ` | هذا الزبون الأقرب على هذا المندوب الآن`;
             }
           }
         }
@@ -13850,6 +13899,7 @@ function subscribeEmployees(){
     // ✅ Driver orders list render
     // =========================
     let driverOrderSearchText = "";
+    let diqaV4DeliveredView=null;
     function renderDriverOrdersLists(){
       if (!currentDriverId) return;
       if (!driverOrdersList || !driverDeliveredList) return;
@@ -13869,13 +13919,14 @@ function subscribeEmployees(){
       const deliveredFiltered = delivered.filter(x => !q || (x.clientName||"").toLowerCase().includes(q));
 
       // ✅ active list: الأقرب افتراضياً، واليدوي من الأدمن يتقدّم عليه
-      driverOrdersList.innerHTML = "";
       if (!activeFiltered.length) {
         driverOrdersList.innerHTML = `<div class="small">لا توجد طلبات نشطة.</div>`;
       } else {
-        const orderedActive = getDriverActiveOrdersSorted().filter(x => !q || (x.clientName||"").toLowerCase().includes(q));
+        const sortedActive=getDriverActiveOrdersSorted();
+        const orderedActive = sortedActive.filter(x => !q || (x.clientName||"").toLowerCase().includes(q));
         const etaPlan = buildDriverOrdersEtaPlan(orderedActive);
-        const currentTargetId = getDriverVisualTargetOrderId();
+        const currentTargetId = getDriverVisualTargetOrderId(sortedActive);
+        const activeFragment=document.createDocumentFragment();
         orderedActive.forEach(x=>{
           const item = document.createElement("div");
           item.setAttribute('data-diqa-order-row', String(x.id));
@@ -13969,14 +14020,19 @@ function subscribeEmployees(){
 
           item.appendChild(left);
           item.appendChild(right);
-          driverOrdersList.appendChild(item);
+          activeFragment.appendChild(item);
         });
+        driverOrdersList.replaceChildren(activeFragment);
       }
 
-      // delivered list + sum
+      // V4: location fixes do not invalidate the completed/returned list.
+      const completedKey=JSON.stringify([currentDriverId,ordersWorkDate,q,deliveredFiltered,returned,replacementReturns]);
+      let sum=0,pendingSum=0;
+      if(diqaV4DeliveredView && diqaV4DeliveredView.key===completedKey &&
+        driverDeliveredList.firstChild===diqaV4DeliveredView.first && driverDeliveredList.childElementCount===diqaV4DeliveredView.count){
+        sum=diqaV4DeliveredView.sum;pendingSum=diqaV4DeliveredView.pendingSum;
+      }else{
       driverDeliveredList.innerHTML = "";
-      let sum = 0;
-      let pendingSum = 0;
 
       if (!deliveredFiltered.length && !returned.length && !replacementReturns.length) {
         driverDeliveredList.innerHTML = `<div class="small">لا توجد بيانات.</div>`;
@@ -14072,8 +14128,11 @@ function subscribeEmployees(){
         }
       }
 
-      driverDeliveredSumEl.textContent = formatIQD(sum);
-      if (driverUncollectedSumEl) driverUncollectedSumEl.textContent = formatIQD(pendingSum);
+      diqaV4DeliveredView={key:completedKey,first:driverDeliveredList.firstChild,count:driverDeliveredList.childElementCount,sum,pendingSum};
+      }
+      const sumText=formatIQD(sum), pendingText=formatIQD(pendingSum);
+      if(driverDeliveredSumEl.textContent!==sumText)driverDeliveredSumEl.textContent=sumText;
+      if(driverUncollectedSumEl&&driverUncollectedSumEl.textContent!==pendingText)driverUncollectedSumEl.textContent=pendingText;
 
       const deliveryFeeSummary = buildDriverDeliveryFeeSummary(currentDriverId);
       if (driverFeeTotalCountEl) driverFeeTotalCountEl.textContent = String(deliveryFeeSummary.totalCount || 0);
