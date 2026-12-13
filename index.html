@@ -9736,6 +9736,8 @@ function initMap() {
         });
       }
 
+      if (!["manager","limited_manager","driver"].includes(currentSessionRole)) return;
+
       if (!USE_TRACCAR && !driversLocationsUnsubRef) {
         driversLocationsUnsubRef = db.ref("driversLocations");
         driversLocationsUnsubRef.on("value", snap => {
@@ -12916,6 +12918,7 @@ function subscribeEmployees(){
     let diqaMonthlyTimer = null;
     let diqaMonthlyWorking = false;
     let diqaMonthlySession = 0;
+    const diqaMonthlyConfirmedDays = new Map();
     const diqaMonthlyStatusEls = () => Array.from(document.querySelectorAll('[data-monthly-att-status]'));
     function diqaMonthlyStatus(message){
       diqaMonthlyStatusEls().forEach(el => { el.textContent = message; });
@@ -13016,18 +13019,29 @@ function subscribeEmployees(){
       const transactionResult = await dayRef.transaction(previous => previous || data, undefined, false);
       return !!(transactionResult && (transactionResult.committed || (transactionResult.snapshot && transactionResult.snapshot.exists())));
     }
-    async function diqaMonthlyBackfill(month, latestReadyDate, sessionVersion){
+    async function diqaMonthlyBackfill(month, latestReadyDate, sessionVersion, getSharedMeta){
       if (!diqaMonthlyDays(month)) throw new Error('Invalid month');
-      const meta = await fetchAutoAttendanceMetaSnapshot();
-      const days = (await diqaMonthlyMonthRef(month).child('days').once('value')).val() || {};
+      let days = diqaMonthlyConfirmedDays.get(month);
+      if (!days){
+        const snapshot = await diqaMonthlyMonthRef(month).child('days').once('value');
+        days = new Set();
+        snapshot.forEach(day => { if(day.exists()) days.add(day.key); });
+        if(sessionVersion !== diqaMonthlySession) return {saved:0,unavailable:0};
+        diqaMonthlyConfirmedDays.set(month, days);
+      }
+      let metaPromise;
+      const loadMeta = getSharedMeta || (() => metaPromise || (metaPromise=fetchAutoAttendanceMetaSnapshot()));
       const end = Math.min(diqaMonthlyDays(month), month === diqaMonthlyMonthOf(latestReadyDate) ? Number(latestReadyDate.slice(-2)) : (month < diqaMonthlyMonthOf(latestReadyDate) ? diqaMonthlyDays(month) : 0));
       let saved = 0, unavailable = 0;
       for (let d = 1; d <= end; d++){
         if (!diqaMonthlyAllowed() || sessionVersion !== diqaMonthlySession) break;
         const dateKey = diqaMonthlyDateKey(month, d), dd = String(d).padStart(2,'0');
-        if (dateKey < DIQA_MONTHLY_CUTOFF_START || days[dd]) continue;
+        if (dateKey < DIQA_MONTHLY_CUTOFF_START || days.has(dd)) continue;
         try{
-          if (await diqaMonthlyArchiveDay(dateKey, meta)) saved++;
+          // A different session may already have archived this day. Preserve the existing transaction guard.
+          const meta = await loadMeta();
+          if(!diqaMonthlyAllowed() || sessionVersion !== diqaMonthlySession) break;
+          if (await diqaMonthlyArchiveDay(dateKey, meta)) { days.add(dd); saved++; }
           else unavailable++;
         }catch(e){
           console.warn('Monthly archive day failed:', dateKey, e);
@@ -13046,10 +13060,11 @@ function subscribeEmployees(){
         const prevMonth=diqaMonthlyMonthOf(latestReady);
         const previousCalendarMonth=diqaMonthlyMonthOf(toISODateLocal(new Date(new Date().getFullYear(),new Date().getMonth()-1,1)));
         const months=[...new Set([previousCalendarMonth,prevMonth,nowMonth])];
-        let missing=0;
+        let missing=0, metaPromise;
+        const getSharedMeta=()=>metaPromise || (metaPromise=fetchAutoAttendanceMetaSnapshot());
         for(const month of months){
           if(month < diqaMonthlyMonthOf(DIQA_MONTHLY_CUTOFF_START)) continue;
-          const res=await diqaMonthlyBackfill(month,latestReady,session);
+          const res=await diqaMonthlyBackfill(month,latestReady,session,getSharedMeta);
           missing+=res.unavailable;
           if(!diqaMonthlyAllowed()||session!==diqaMonthlySession)return;
         }
@@ -13068,6 +13083,7 @@ function subscribeEmployees(){
     }
     function diqaMonthlyStop(){
       diqaMonthlySession++;
+      diqaMonthlyConfirmedDays.clear();
       if(diqaMonthlyTimer)clearInterval(diqaMonthlyTimer);
       diqaMonthlyTimer=null;
     }
@@ -16477,8 +16493,8 @@ employeeLoginBtn && (employeeLoginBtn.onclick = async () => {
   // Subscribe attendance (today)
   subscribeEmpAttendanceFor(getWorkDateByKey("today"));
 
-  // ✅ NEW: Subscribe orders (today) لتظهر الرواجع لعمار
-  subscribeOrdersFor(getWorkDateByKey("today"));
+  // Only staff with the existing returns permission need the live order feed.
+  if (isReturnedOnlyEmployeeById(currentEmployeeId)) subscribeOrdersFor(getWorkDateByKey("today"));
   renderEmployeeReturnedAllIfAllowed();
 
   // Buttons
@@ -17230,6 +17246,20 @@ async function cleanupPathOlderThan(pathName, cutoffMs){
 
 async function runAutoCleanup(){
   if (!isAdminCleanupSessionActive() || cleanupRunning) return;
+  if (navigator.locks && typeof navigator.locks.request === 'function') {
+    return navigator.locks.request('diqa-auto-cleanup-v1',{ifAvailable:true},async lock=>{
+      if(!lock || !isAdminCleanupSessionActive()) return;
+      let last=0;
+      try { last=Number(localStorage.getItem('diqa-auto-cleanup-completed-v1'))||0; } catch(e){}
+      if(Date.now()-last<55*60*1000 && last<=Date.now()) return;
+      await runAutoCleanupPass();
+    }).catch(e=>{ console.warn('Cleanup lock:',e); return runAutoCleanupPass(); });
+  }
+  return runAutoCleanupPass();
+}
+
+async function runAutoCleanupPass(){
+  if (!isAdminCleanupSessionActive() || cleanupRunning) return;
   cleanupRunning = true;
   try{
     const now = Date.now();
@@ -17243,6 +17273,7 @@ async function runAutoCleanup(){
     await cleanupPathOlderThan('trackingHistory', trackingCutoffMs);
     if (!isAdminCleanupSessionActive()) return;
     await cleanupPathOlderThan('routes', trackingCutoffMs);
+    if(isAdminCleanupSessionActive()){try{localStorage.setItem('diqa-auto-cleanup-completed-v1',String(Date.now()));}catch(e){}}
   }catch(err){
     console.error('Auto cleanup failed:', err);
   }finally{
