@@ -5079,6 +5079,7 @@ nextDrivers[key] = {
         // لا نمسح آخر موقع؛ نأخذ الأحدث من GPS أو Traccar أو المخزون المحلي.
         rebuildDriversLocationsCache();
         diqaObserveBrowserCompanyArrivals(browserDriversLocationsCache);
+        queueOrdersEtaSync(ordersWorkDate);
         const changedDriverIds = Array.from(affectedIds).filter(id =>
           previousVisibleKeys[id] !== driverLocationRenderKey(driversLocationsCache[id]));
         if (!changedDriverIds.length) return;
@@ -6241,9 +6242,9 @@ function openInGoogleMaps(lat, lng) {
 
     const ETA_STORAGE_PREFIX = 'diqa_track_eta_';
 
-    // ✅ إيقاف مزامنة ETA/السرعة إلى Firebase الخاصة بصفحة تتبع الزبون لتقليل القراءات/الكتابات
-    // الأدمن والمندوب يبقون يشوفون ETA محلياً داخل نفس الصفحة بدون إرسال تحديثات لصفحة التتبع العامة.
+    // DIQA: customer tracking is published separately, not into internal order rows.
     const ENABLE_CUSTOMER_TRACKING_SYNC = false;
+    const ENABLE_PUBLIC_CUSTOMER_TRACKING = true;
 
     function getOrderEtaStorageKey(order, workDateKey){
       const safeWorkDate = String(workDateKey || (order && order.workDate) || ordersWorkDate || getActiveWorkDate() || '');
@@ -6486,16 +6487,102 @@ function openInGoogleMaps(lat, lng) {
       }
     }
 
-    function queueOrdersEtaSync(workDateKey){
-      if (!ENABLE_CUSTOMER_TRACKING_SYNC) return;
-      const safeWorkDateKey = String(workDateKey || ordersWorkDate || getActiveWorkDate() || '');
-      if (!safeWorkDateKey) return;
-      if (orderEtaSyncTimer) clearTimeout(orderEtaSyncTimer);
-      orderEtaSyncTimer = setTimeout(() => {
-        orderEtaSyncTimer = null;
-        syncOrdersEtaToFirebase(safeWorkDateKey);
-      }, 250);
+    // Lightweight publisher: no internal order writes, only the customer's token path.
+    const DIQA_PUBLIC_TRACK_PATH = 'customerTrackingV1';
+    const DIQA_PUBLIC_TRACK_INTERVAL = 10000;
+    const DIQA_PUBLIC_TRACK_CACHE = new Map();
+    let diqaPublicTrackBusy = false;
+    let diqaPublicTrackAgain = false;
+    let diqaPublicTrackLastRun = 0;
+    function diqaTrackTokenValid(token){ return /^trk_[a-f0-9]{48}$/.test(String(token || '')); }
+    async function diqaTrackingKey(token){
+      if(!diqaTrackTokenValid(token)) throw new Error('رمز التتبع غير صالح');
+      if(!window.crypto || !crypto.subtle) throw new Error('يجب فتح الموقع عبر HTTPS');
+      const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
+      return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
     }
+    function diqaTrackingPayload(client, orders, workDate){
+      const entries = [];
+      for(const [id,raw] of orders){
+        const o={...raw,id,workDate};
+        if(['legacy_return','legacy_payment'].includes(String(o.type||''))) continue;
+        const status=String(o.status||'registered');
+        if(!['registered','nearby','delivered','returned'].includes(status)) continue;
+        const active=status==='registered'||status==='nearby';
+        const loc=active&&o.assignedDriverId?driversLocationsCache[String(o.assignedDriverId)]:null;
+        const locAt=loc?tsToMs(loc.updatedAt):0;
+        const validCoords=loc&&[loc.lat,loc.lng,o.lat,o.lng].every(v=>v!=null&&v!==''&&Number.isFinite(Number(v)));
+        const fresh=!!(validCoords&&locAt>0&&Date.now()-locAt<=180000&&locAt<=Date.now()+60000);
+        const item={status,workDate,createdAt:tsToMs(o.createdAt)||0,updatedAt:Math.max(tsToMs(o.createdAt),tsToMs(o.updatedAt),tsToMs(o.deliveredAt),tsToMs(o.returnedAt),tsToMs(o.nearbyAt),fresh?locAt:0)};
+        const name=(driversMetaCache[String(o.assignedDriverId||'')]||{}).name||o.assignedDriverName;
+        if(o.assignedDriverId&&name) item.driverName=String(name).slice(0,120);
+        const amount=[o.adminInvoiceAmount,o.invoiceAmount].find(v=>v!=null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0);
+        if(amount!==undefined) item.invoiceAmount=Number(amount);
+        if(fresh){
+          const distance=haversineMeters(Number(loc.lat),Number(loc.lng),Number(o.lat),Number(o.lng));
+          item.isNearby=distance<=DELIVERY_ALLOWED_METERS;
+          item.liveUntil=locAt+180000;
+          const eta=buildEtaTextForOrder({...o,status:item.isNearby?'nearby':'registered'},loc);
+          if(eta.etaMinutes!=null&&Number.isFinite(Number(eta.etaMinutes))) item.etaMinutes=Math.max(0,Math.round(Number(eta.etaMinutes)));
+          const speed=loc.traccarSpeedKmh??loc.computedSpeedKmh??loc.speedKmh;
+          if(speed!=null&&speed!==''&&Number.isFinite(Number(speed))&&Number(speed)>=0) item.speedKmh=Math.round(Number(speed));
+          item.etaSource='approx';
+          if(item.isNearby) item.status='nearby';
+          else if(item.status==='nearby') item.status='registered';
+        }
+        entries.push(item);
+      }
+      entries.sort((a,b)=>a.createdAt-b.createdAt);
+      const numbered={};
+      entries.forEach((item,i)=>{numbered[String(i+1)]={...item,number:i+1};});
+      // Only the customer's order summary: no precise driver location, IDs or internal records.
+      return {clientName:String(client.name||'زبون').slice(0,160),workDate,orders:numbered};
+    }
+    async function diqaPublishClientTracking(clientId,client,entries,workDate,force=false){
+      const token=String(client&&client.trackingToken||'');
+      if(!diqaTrackTokenValid(token)) return;
+      const payload=diqaTrackingPayload(client,entries,workDate);
+      const signature=JSON.stringify(payload);
+      const previous=DIQA_PUBLIC_TRACK_CACHE.get(token);
+      if(!force&&previous&&previous.signature===signature) return;
+      const key=await diqaTrackingKey(token);
+      await db.ref(DIQA_PUBLIC_TRACK_PATH+'/'+key).set({...payload,publishedAt:SERVER_TS});
+      DIQA_PUBLIC_TRACK_CACHE.set(token,{signature,at:Date.now()});
+    }
+    async function diqaSyncPublicTracking(){
+      if(!ENABLE_PUBLIC_CUSTOMER_TRACKING || currentSessionRole !== 'manager') return;
+      const today = getWorkDateByKey('today');
+      if(ordersWorkDate!==today || !driverRankingOrdersReady) return;
+      if(diqaPublicTrackBusy){ diqaPublicTrackAgain=true; return; }
+      diqaPublicTrackBusy=true;
+      diqaPublicTrackLastRun=Date.now();
+      try {
+        const grouped = new Map();
+        Object.entries(ordersCache||{}).forEach(([id,o])=>{
+          if(!o || !o.clientId) return;
+          const key=String(o.clientId);
+          if(!grouped.has(key)) grouped.set(key,[]);
+          grouped.get(key).push([id,o]);
+        });
+        const jobs=[];
+        for(const [id,client] of Object.entries(clientsCache||{})){
+          if(!diqaTrackTokenValid(client && client.trackingToken)) continue;
+          jobs.push(diqaPublishClientTracking(id,client,grouped.get(id)||[],today));
+        }
+        const results=await Promise.allSettled(jobs);
+        const failed=results.find(r=>r.status==='rejected');
+        if(failed) console.warn('DIQA customer tracking publish failed:',failed.reason);
+      } finally {
+        diqaPublicTrackBusy=false;
+        if(diqaPublicTrackAgain){diqaPublicTrackAgain=false;queueOrdersEtaSync(today);}
+      }
+    }
+    function queueOrdersEtaSync(workDateKey){
+      if(!ENABLE_PUBLIC_CUSTOMER_TRACKING || currentSessionRole!=='manager' || orderEtaSyncTimer) return;
+      const delay=Math.max(250,DIQA_PUBLIC_TRACK_INTERVAL-(Date.now()-diqaPublicTrackLastRun));
+      orderEtaSyncTimer=setTimeout(()=>{orderEtaSyncTimer=null;diqaSyncPublicTracking().catch(e=>console.warn('Tracking sync:',e));},delay);
+    }
+    setInterval(()=>queueOrdersEtaSync(),DIQA_PUBLIC_TRACK_INTERVAL);
 
     function parseGoogleDurationToMinutes(raw){
       if (raw == null) return null;
@@ -9763,6 +9850,7 @@ function subscribeEmployees(){
       const nextDisplayId = displayIndex >= 0 ? clientIdsInDisplayOrder[displayIndex + 1] : null;
       renderClientsLists(id, removing ? null : nextClient, removing, nextDisplayId);
       queueClientMarkerUpdate(id);
+      if ((nextClient && nextClient.trackingToken) || (previousClient && previousClient.trackingToken)) queueOrdersEtaSync(ordersWorkDate);
     }
 
     function queueClientMarkerUpdate(id){
@@ -14486,11 +14574,6 @@ function renderDriversSelect() {
         right.appendChild(shiftBtn);
         right.appendChild(delBtn);
 
-        const trackBtn = document.createElement("button");
-        trackBtn.textContent = "رابط التتبع";
-        trackBtn.className = "secondary";
-        trackBtn.onclick = ()=>copyClientTrackingLink(id);
-        right.appendChild(trackBtn);
 
         item.appendChild(left);
         item.appendChild(right);
@@ -15709,39 +15792,56 @@ function getClientOrdersHtml(clientId, ordersByClient){
       });
     }
 
-    function deleteClient(id){
+    async function deleteClient(id){
       if (!confirm("تأكيد حذف هذا الزبون؟")) return;
-      db.ref(`clients/${id}`).remove();
+      try {
+        const snap = await db.ref(`clients/${id}`).once('value');
+        const token = String((snap.val() || {}).trackingToken || '');
+        const changes = { ['clients/'+id]: null };
+        if(diqaTrackTokenValid(token)) changes[DIQA_PUBLIC_TRACK_PATH+'/'+await diqaTrackingKey(token)]=null;
+        await db.ref().update(changes);
+        DIQA_PUBLIC_TRACK_CACHE.delete(token);
+      } catch(e){ console.error(e); window.__diqaNativeAlert('تعذر حذف الزبون ورابط التتبع.'); }
     }
 
-    
 // ===== Tracking Link =====
 function generateTrackingToken(){
-  return 'trk_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return 'trk_' + Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 }
-
+const diqaLinkBusy = new Set();
 async function copyClientTrackingLink(clientId){
-  const client = (clientsCache||{})[clientId];
-  if(!client){ alert("لم يتم العثور على الزبون"); return; }
-
-  let token = client.trackingToken;
-  if(!token){
-    token = generateTrackingToken();
-    await db.ref('clients/'+clientId).update({
-      trackingToken: token,
-      trackingTokenCreatedAt: firebase.database.ServerValue.TIMESTAMP
-    });
-    client.trackingToken = token;
-  }
-
-  const link = "https://alialbayati2001.github.io/diqa-track/track.html?t=" + encodeURIComponent(token);
-
-  try{
-    await navigator.clipboard.writeText(link);
-    alert("تم نسخ رابط تتبع الزبون");
-  }catch(e){
-    prompt("انسخ الرابط:", link);
-  }
+  if(currentSessionRole !== 'manager') return;
+  if(diqaLinkBusy.has(clientId)) return;
+  diqaLinkBusy.add(clientId);
+  try {
+    const clientRef=db.ref('clients/'+clientId);
+    const snap=await clientRef.once('value');
+    const client=snap.val();
+    if(!client) throw new Error('لم يتم العثور على الزبون');
+    const generated=generateTrackingToken();
+    const result=await clientRef.transaction(current=>{
+      if(!current) return;
+      if(diqaTrackTokenValid(current.trackingToken)) return current;
+      return {...current,trackingToken:generated,trackingTokenCreatedAt:SERVER_TS};
+    },undefined,false);
+    if(!result.committed || !result.snapshot.val()) throw new Error('تعذر حفظ رمز التتبع');
+    const saved=result.snapshot.val();
+    const token=saved.trackingToken;
+    const today=getWorkDateByKey('today');
+    const orders=(ordersWorkDate===today && driverRankingOrdersReady) ? ordersCache : ((await db.ref('orders/'+today).once('value')).val()||{});
+    const entries=Object.entries(orders).filter(([id,o])=>o && String(o.clientId||'')===String(clientId));
+    await diqaPublishClientTracking(clientId,saved,entries,today,true);
+    const link='https://alialbayati2001.github.io/diqa-track/track.html?t='+encodeURIComponent(token);
+    try {
+      await navigator.clipboard.writeText(link);
+      window.__diqaNativeAlert('تم تفعيل رابط تتبع الزبون ونسخه.');
+    } catch(e){ prompt('تم تفعيل الرابط. انسخه وأرسله للزبون:',link); }
+  } catch(e){
+    console.error('Customer tracking activation:',e);
+    window.__diqaNativeAlert('تعذر تفعيل الرابط: '+(e && e.message ? e.message : e)+'\nتحقق من اتصال Firebase وصلاحيات customerTrackingV1.');
+  } finally { diqaLinkBusy.delete(clientId); }
 }
 // ===== End Tracking Link =====
 
