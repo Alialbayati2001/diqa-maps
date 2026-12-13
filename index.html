@@ -6501,8 +6501,15 @@ function openInGoogleMaps(lat, lng) {
       const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
       return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
     }
+    // Coordinates are validated as a pair; never invent a location from missing values.
+    function diqaTrackingCoords(lat,lng){
+      const valid=(v,min,max)=>(typeof v==='number'||(typeof v==='string'&&v.trim()!==''))&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max;
+      if(!valid(lat,-90,90)||!valid(lng,-180,180)||(Number(lat)===0&&Number(lng)===0)) return null;
+      return {lat:Number(lat),lng:Number(lng)};
+    }
     function diqaTrackingPayload(client, orders, workDate){
       const entries = [];
+      const savedDestination=diqaTrackingCoords(client.lat,client.lng);
       for(const [id,raw] of orders){
         const o={...raw,id,workDate};
         if(['legacy_return','legacy_payment'].includes(String(o.type||''))) continue;
@@ -6514,6 +6521,10 @@ function openInGoogleMaps(lat, lng) {
         const validCoords=loc&&[loc.lat,loc.lng,o.lat,o.lng].every(v=>v!=null&&v!==''&&Number.isFinite(Number(v)));
         const fresh=!!(validCoords&&locAt>0&&Date.now()-locAt<=180000&&locAt<=Date.now()+60000);
         const item={status,workDate,createdAt:tsToMs(o.createdAt)||0,updatedAt:Math.max(tsToMs(o.createdAt),tsToMs(o.updatedAt),tsToMs(o.deliveredAt),tsToMs(o.returnedAt),tsToMs(o.nearbyAt),fresh?locAt:0)};
+        // track.html reads orders/{number}/destination, not just root clientLat/clientLng.
+        // Prefer the saved shop location; use this same customer's order location as a fallback.
+        const destination=savedDestination||diqaTrackingCoords(o.lat,o.lng);
+        if(active&&destination) item.destination={...destination};
         const name=(driversMetaCache[String(o.assignedDriverId||'')]||{}).name||o.assignedDriverName;
         if(o.assignedDriverId&&name) item.driverName=String(name).slice(0,120);
         const amount=[o.adminInvoiceAmount,o.invoiceAmount].find(v=>v!=null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0);
@@ -6537,13 +6548,10 @@ function openInGoogleMaps(lat, lng) {
       entries.forEach((item,i)=>{numbered[String(i+1)]={...item,number:i+1};});
       // Publish only this customer's own saved shop coordinates, not other clients or driver coordinates.
       const payload={clientName:String(client.name||'زبون').slice(0,160),workDate,orders:numbered};
-      const lat=client.lat, lng=client.lng;
-      const validCoordinate=(value,min,max)=>
-        (typeof value==='number'||(typeof value==='string'&&value.trim()!=='')) &&
-        Number.isFinite(Number(value)) && Number(value)>=min && Number(value)<=max;
-      if(validCoordinate(lat,-90,90)&&validCoordinate(lng,-180,180)){
-        payload.clientLat=Number(lat);
-        payload.clientLng=Number(lng);
+      const rootDestination=savedDestination||entries.slice().reverse().find(item=>item.destination)?.destination;
+      if(rootDestination){
+        payload.clientLat=rootDestination.lat;
+        payload.clientLng=rootDestination.lng;
       }
       return payload;
     }
