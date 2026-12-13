@@ -6507,46 +6507,85 @@ function openInGoogleMaps(lat, lng) {
       if(!valid(lat,-90,90)||!valid(lng,-180,180)||(Number(lat)===0&&Number(lng)===0)) return null;
       return {lat:Number(lat),lng:Number(lng)};
     }
-    function diqaTrackingPayload(client, orders, workDate){
+    // Build one in-memory index from the already-loaded workday. No extra Firebase reads.
+    // Other customers' locations are deliberately coarse, with no names or identifiers.
+    function diqaTrackingStopsIndex(allOrders){
+      const index=new Map();
+      for(const raw of Object.values(allOrders||{})){
+        if(!raw||!raw.clientId||!raw.assignedDriverId) continue;
+        if(['legacy_return','legacy_payment'].includes(String(raw.type||''))) continue;
+        if(!['registered','nearby'].includes(String(raw.status||'registered'))) continue;
+        const clientId=String(raw.clientId), driverId=String(raw.assignedDriverId);
+        const shop=(clientsCache||{})[clientId]||{};
+        const pt=diqaTrackingCoords(raw.lat,raw.lng)||diqaTrackingCoords(shop.lat,shop.lng);
+        if(!pt) continue;
+        // 0.002 degree cells, represented by their centres (roughly 200 m cells in Baghdad).
+        const lat=Number((Math.round(pt.lat/0.002)*0.002).toFixed(3));
+        const lng=Number((Math.round(pt.lng/0.002)*0.002).toFixed(3));
+        if(!index.has(driverId)) index.set(driverId,[]);
+        index.get(driverId).push({clientId,lat,lng});
+      }
+      return index;
+    }
+    function diqaTrackingOtherStops(index,driverId,clientId){
+      const seen=new Set(), points=[];
+      for(const pt of index.get(driverId)||[]){
+        if(pt.clientId===String(clientId)) continue;
+        const key=pt.lat+','+pt.lng;
+        if(seen.has(key)) continue;
+        seen.add(key); points.push({lat:pt.lat,lng:pt.lng});
+      }
+      return points.sort((a,b)=>a.lat-b.lat||a.lng-b.lng);
+    }
+    function diqaTrackingPayload(clientId,client,orders,workDate,stopsIndex){
       const entries = [];
       const savedDestination=diqaTrackingCoords(client.lat,client.lng);
+      const now=Date.now();
       for(const [id,raw] of orders){
         const o={...raw,id,workDate};
         if(['legacy_return','legacy_payment'].includes(String(o.type||''))) continue;
         const status=String(o.status||'registered');
         if(!['registered','nearby','delivered','returned'].includes(status)) continue;
         const active=status==='registered'||status==='nearby';
-        const loc=active&&o.assignedDriverId?driversLocationsCache[String(o.assignedDriverId)]:null;
+        const driverId=String(o.assignedDriverId||'');
+        const loc=active&&driverId?driversLocationsCache[driverId]:null;
+        const driverPoint=loc?diqaTrackingCoords(loc.lat,loc.lng):null;
         const locAt=loc?tsToMs(loc.updatedAt):0;
-        const validCoords=loc&&[loc.lat,loc.lng,o.lat,o.lng].every(v=>v!=null&&v!==''&&Number.isFinite(Number(v)));
-        const fresh=!!(validCoords&&locAt>0&&Date.now()-locAt<=180000&&locAt<=Date.now()+60000);
+        const ttl=loc&&loc.source==='browser'?BROWSER_LOCATION_FRESH_MS:180000;
+        const fresh=!!(driverPoint&&locAt>0&&now-locAt<=ttl&&locAt<=now+5000);
         const item={status,workDate,createdAt:tsToMs(o.createdAt)||0,updatedAt:Math.max(tsToMs(o.createdAt),tsToMs(o.updatedAt),tsToMs(o.deliveredAt),tsToMs(o.returnedAt),tsToMs(o.nearbyAt),fresh?locAt:0)};
-        // track.html reads orders/{number}/destination, not just root clientLat/clientLng.
-        // Prefer the saved shop location; use this same customer's order location as a fallback.
         const destination=savedDestination||diqaTrackingCoords(o.lat,o.lng);
         if(active&&destination) item.destination={...destination};
-        const name=(driversMetaCache[String(o.assignedDriverId||'')]||{}).name||o.assignedDriverName;
-        if(o.assignedDriverId&&name) item.driverName=String(name).slice(0,120);
+        const name=(driversMetaCache[driverId]||{}).name||o.assignedDriverName;
+        if(driverId&&name) item.driverName=String(name).slice(0,120);
         const amount=[o.adminInvoiceAmount,o.invoiceAmount].find(v=>v!=null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0);
         if(amount!==undefined) item.invoiceAmount=Number(amount);
+        if(active&&driverId){
+          // Do not publish coordinates from other couriers or any shop names/IDs.
+          const otherStops=diqaTrackingOtherStops(stopsIndex,driverId,clientId);
+          if(otherStops.length) item.otherStops=otherStops;
+        }
         if(fresh){
-          const distance=haversineMeters(Number(loc.lat),Number(loc.lng),Number(o.lat),Number(o.lng));
-          item.isNearby=distance<=DELIVERY_ALLOWED_METERS;
-          item.liveUntil=locAt+180000;
-          const eta=buildEtaTextForOrder({...o,status:item.isNearby?'nearby':'registered'},loc);
-          if(eta.etaMinutes!=null&&Number.isFinite(Number(eta.etaMinutes))) item.etaMinutes=Math.max(0,Math.round(Number(eta.etaMinutes)));
+          item.driverLocation=driverPoint;
+          item.locationUpdatedAt=locAt;
+          item.liveUntil=locAt+ttl;
           const speed=loc.traccarSpeedKmh??loc.computedSpeedKmh??loc.speedKmh;
           if(speed!=null&&speed!==''&&Number.isFinite(Number(speed))&&Number(speed)>=0) item.speedKmh=Math.round(Number(speed));
-          item.etaSource='approx';
-          if(item.isNearby) item.status='nearby';
-          else if(item.status==='nearby') item.status='registered';
+          if(destination){
+            const distance=haversineMeters(driverPoint.lat,driverPoint.lng,destination.lat,destination.lng);
+            item.isNearby=distance<=DELIVERY_ALLOWED_METERS;
+            const eta=buildEtaTextForOrder({...o,...destination,status:item.isNearby?'nearby':'registered'},loc);
+            if(eta.etaMinutes!=null&&Number.isFinite(Number(eta.etaMinutes))) item.etaMinutes=Math.max(0,Math.round(Number(eta.etaMinutes)));
+            item.etaSource='approx';
+            if(item.isNearby) item.status='nearby';
+            else if(item.status==='nearby') item.status='registered';
+          }
         }
         entries.push(item);
       }
       entries.sort((a,b)=>a.createdAt-b.createdAt);
       const numbered={};
       entries.forEach((item,i)=>{numbered[String(i+1)]={...item,number:i+1};});
-      // Publish only this customer's own saved shop coordinates, not other clients or driver coordinates.
       const payload={clientName:String(client.name||'زبون').slice(0,160),workDate,orders:numbered};
       const rootDestination=savedDestination||entries.slice().reverse().find(item=>item.destination)?.destination;
       if(rootDestination){
@@ -6555,10 +6594,10 @@ function openInGoogleMaps(lat, lng) {
       }
       return payload;
     }
-    async function diqaPublishClientTracking(clientId,client,entries,workDate,force=false){
+    async function diqaPublishClientTracking(clientId,client,entries,workDate,force=false,stopsIndex=diqaTrackingStopsIndex(ordersCache)){
       const token=String(client&&client.trackingToken||'');
       if(!diqaTrackTokenValid(token)) return;
-      const payload=diqaTrackingPayload(client,entries,workDate);
+      const payload=diqaTrackingPayload(clientId,client,entries,workDate,stopsIndex);
       const signature=JSON.stringify(payload);
       const previous=DIQA_PUBLIC_TRACK_CACHE.get(token);
       if(!force&&previous&&previous.signature===signature) return;
@@ -6574,6 +6613,9 @@ function openInGoogleMaps(lat, lng) {
       diqaPublicTrackBusy=true;
       diqaPublicTrackLastRun=Date.now();
       try {
+        // Refresh GPS/Traccar priority before publishing; reuse existing caches.
+        rebuildDriversLocationsCache();
+        const stopsIndex=diqaTrackingStopsIndex(ordersCache);
         const grouped = new Map();
         Object.entries(ordersCache||{}).forEach(([id,o])=>{
           if(!o || !o.clientId) return;
@@ -6584,7 +6626,7 @@ function openInGoogleMaps(lat, lng) {
         const jobs=[];
         for(const [id,client] of Object.entries(clientsCache||{})){
           if(!diqaTrackTokenValid(client && client.trackingToken)) continue;
-          jobs.push(diqaPublishClientTracking(id,client,grouped.get(id)||[],today));
+          jobs.push(diqaPublishClientTracking(id,client,grouped.get(id)||[],today,false,stopsIndex));
         }
         const results=await Promise.allSettled(jobs);
         const failed=results.find(r=>r.status==='rejected');
@@ -15865,7 +15907,8 @@ async function copyClientTrackingLink(clientId){
     const today=getWorkDateByKey('today');
     const orders=(ordersWorkDate===today && driverRankingOrdersReady) ? ordersCache : ((await db.ref('orders/'+today).once('value')).val()||{});
     const entries=Object.entries(orders).filter(([id,o])=>o && String(o.clientId||'')===String(clientId));
-    await diqaPublishClientTracking(clientId,saved,entries,today,true);
+    rebuildDriversLocationsCache();
+    await diqaPublishClientTracking(clientId,saved,entries,today,true,diqaTrackingStopsIndex(orders));
     const link='https://alialbayati2001.github.io/diqa-track/track.html?t='+encodeURIComponent(token);
     try {
       await navigator.clipboard.writeText(link);
