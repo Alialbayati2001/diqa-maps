@@ -2665,21 +2665,22 @@ nextDrivers[key] = {
     }
 
     async function traccarPollLoop() {
-      if (!USE_TRACCAR || !traccarPollingAllowed() || document.hidden) return;
+      if (!USE_TRACCAR || !traccarPollingAllowed() || !diqaTrackerPollVisibleOrNeeded()) return;
 
       try {
         await fetchTraccarPositions();
       } finally {
         if (traccarPollTimer) clearTimeout(traccarPollTimer);
-        if (traccarPollingAllowed() && !document.hidden && !traccarAuthRejected &&
+        traccarPollTimer = null;
+        if (traccarPollingAllowed() && diqaTrackerPollVisibleOrNeeded() && !traccarAuthRejected &&
             (traccarTokenOk() || (TRACCAR_PROXY_URL && !TRACCAR_PROXY_URL.includes("PUT_YOUR_PROXY_URL_HERE")))) {
-          traccarPollTimer = setTimeout(traccarPollLoop, traccarRetryDelayMs());
+          traccarPollTimer = setTimeout(()=>{traccarPollTimer=null;traccarPollLoop();}, traccarRetryDelayMs());
         }
       }
     }
 
     function startTraccarPolling() {
-      if (!USE_TRACCAR || !traccarPollingAllowed() || document.hidden) return;
+      if (!USE_TRACCAR || !traccarPollingAllowed() || !diqaTrackerPollVisibleOrNeeded()) return;
       stopTraccarPolling();
       if (!traccarTokenOk() && !TRACCAR_PROXY_URL) return;
       traccarPollLoop();
@@ -2695,8 +2696,9 @@ nextDrivers[key] = {
       if (traccarPollingAllowed()) startTraccarPolling();
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) stopTraccarPolling();
+      if (document.hidden && !diqaTrackerPollVisibleOrNeeded()) stopTraccarPolling();
       else if (traccarPollingAllowed()) startTraccarPolling();
+      if (!document.hidden) queueOrdersEtaSync();
     });
 
     // ✅ إيقاف التتبع والقراءات بين 1 ص و 9 ص
@@ -6494,6 +6496,49 @@ function openInGoogleMaps(lat, lng) {
     let diqaPublicTrackBusy = false;
     let diqaPublicTrackAgain = false;
     let diqaPublicTrackLastRun = 0;
+    // Use the existing orders subscription when it is on today. Only subscribe
+    // separately to today while the manager is viewing a historical workday.
+    let diqaTodayTrackRef=null, diqaTodayTrackDate='', diqaTodayTrackOrders=null;
+    function diqaStopTodayTrack(){
+      if(diqaTodayTrackRef) diqaTodayTrackRef.off();
+      diqaTodayTrackRef=null;diqaTodayTrackDate='';diqaTodayTrackOrders=null;
+    }
+    function diqaPublicOrdersForToday(today){
+      if(ordersWorkDate===today){
+        diqaStopTodayTrack();
+        return driverRankingOrdersReady?ordersCache:null;
+      }
+      if(diqaTodayTrackDate!==today || !diqaTodayTrackRef){
+        diqaStopTodayTrack();
+        const r=db.ref('orders/'+today);diqaTodayTrackRef=r;diqaTodayTrackDate=today;
+        r.on('value',snap=>{
+          if(diqaTodayTrackRef!==r || currentSessionRole!=='manager') return;
+          diqaTodayTrackOrders=snap.val()||{};queueOrdersEtaSync();
+        },err=>{if(diqaTodayTrackRef===r){diqaStopTodayTrack();console.warn('Tracking today orders:',err);}});
+      }
+      return diqaTodayTrackOrders;
+    }
+    function diqaTrackerPollVisibleOrNeeded(){
+      if(!document.hidden) return true;
+      if(!ENABLE_PUBLIC_CUSTOMER_TRACKING || currentSessionRole!=='manager') return false;
+      const today=getWorkDateByKey('today');
+      const all=ordersWorkDate===today&&driverRankingOrdersReady?ordersCache:(diqaTodayTrackDate===today?diqaTodayTrackOrders:null);
+      return Object.values(all||{}).some(o=>o&&o.assignedDriverId&&
+        ['registered','nearby'].includes(String(o.status||'registered'))&&
+        !['legacy_return','legacy_payment'].includes(String(o.type||''))&&
+        diqaTrackTokenValid(clientsCache[String(o.clientId||'')]?.trackingToken));
+    }
+    // For normal movement, send only changed fields, not every order again.
+    function diqaTrackingDelta(oldValue,newValue,path,patch){
+      if(oldValue===newValue) return;
+      if(oldValue===undefined||newValue===undefined||oldValue===null||newValue===null||
+         typeof oldValue!=='object'||typeof newValue!=='object'||Array.isArray(oldValue)||Array.isArray(newValue)){
+        if(JSON.stringify(oldValue)!==JSON.stringify(newValue)) patch[path]=newValue===undefined?null:newValue;
+        return;
+      }
+      for(const k of new Set([...Object.keys(oldValue),...Object.keys(newValue)]))
+        diqaTrackingDelta(oldValue[k],newValue[k],path?path+'/'+k:k,patch);
+    }
     function diqaTrackTokenValid(token){ return /^trk_[a-f0-9]{48}$/.test(String(token || '')); }
     async function diqaTrackingKey(token){
       if(!diqaTrackTokenValid(token)) throw new Error('رمز التتبع غير صالح');
@@ -6565,9 +6610,11 @@ function openInGoogleMaps(lat, lng) {
           const otherStops=diqaTrackingOtherStops(stopsIndex,driverId,clientId);
           if(otherStops.length) item.otherStops=otherStops;
         }
-        if(fresh){
+        if(active&&driverPoint&&locAt>0&&locAt<=now+5000){
           item.driverLocation=driverPoint;
           item.locationUpdatedAt=locAt;
+        }
+        if(fresh){
           item.liveUntil=locAt+ttl;
           const speed=loc.traccarSpeedKmh??loc.computedSpeedKmh??loc.speedKmh;
           if(speed!=null&&speed!==''&&Number.isFinite(Number(speed))&&Number(speed)>=0) item.speedKmh=Math.round(Number(speed));
@@ -6601,23 +6648,33 @@ function openInGoogleMaps(lat, lng) {
       const signature=JSON.stringify(payload);
       const previous=DIQA_PUBLIC_TRACK_CACHE.get(token);
       if(!force&&previous&&previous.signature===signature) return;
-      const key=await diqaTrackingKey(token);
-      await db.ref(DIQA_PUBLIC_TRACK_PATH+'/'+key).set({...payload,publishedAt:SERVER_TS});
-      DIQA_PUBLIC_TRACK_CACHE.set(token,{signature,at:Date.now()});
+      const key=previous?.key||await diqaTrackingKey(token);
+      if(currentSessionRole!=='manager') return;
+      const target=db.ref(DIQA_PUBLIC_TRACK_PATH+'/'+key);
+      if(force||!previous?.payload||previous.payload.workDate!==payload.workDate){
+        await target.set({...payload,publishedAt:SERVER_TS});
+      }else{
+        const patch={};diqaTrackingDelta(previous.payload,payload,'',patch);
+        if(!Object.keys(patch).length) return;
+        patch.publishedAt=SERVER_TS;
+        await target.update(patch);
+      }
+      DIQA_PUBLIC_TRACK_CACHE.set(token,{key,payload,signature,at:Date.now()});
     }
     async function diqaSyncPublicTracking(){
-      if(!ENABLE_PUBLIC_CUSTOMER_TRACKING || currentSessionRole !== 'manager') return;
+      if(!ENABLE_PUBLIC_CUSTOMER_TRACKING || currentSessionRole !== 'manager') {diqaStopTodayTrack();return;}
       const today = getWorkDateByKey('today');
-      if(ordersWorkDate!==today || !driverRankingOrdersReady) return;
+      const todayOrders=diqaPublicOrdersForToday(today);
+      if(todayOrders===null) return;
       if(diqaPublicTrackBusy){ diqaPublicTrackAgain=true; return; }
       diqaPublicTrackBusy=true;
       diqaPublicTrackLastRun=Date.now();
       try {
         // Refresh GPS/Traccar priority before publishing; reuse existing caches.
         rebuildDriversLocationsCache();
-        const stopsIndex=diqaTrackingStopsIndex(ordersCache);
+        const stopsIndex=diqaTrackingStopsIndex(todayOrders);
         const grouped = new Map();
-        Object.entries(ordersCache||{}).forEach(([id,o])=>{
+        Object.entries(todayOrders||{}).forEach(([id,o])=>{
           if(!o || !o.clientId) return;
           const key=String(o.clientId);
           if(!grouped.has(key)) grouped.set(key,[]);
@@ -6641,7 +6698,12 @@ function openInGoogleMaps(lat, lng) {
       const delay=Math.max(250,DIQA_PUBLIC_TRACK_INTERVAL-(Date.now()-diqaPublicTrackLastRun));
       orderEtaSyncTimer=setTimeout(()=>{orderEtaSyncTimer=null;diqaSyncPublicTracking().catch(e=>console.warn('Tracking sync:',e));},delay);
     }
-    setInterval(()=>queueOrdersEtaSync(),DIQA_PUBLIC_TRACK_INTERVAL);
+    setInterval(()=>{
+      if(currentSessionRole!=='manager'){diqaStopTodayTrack();return;}
+      queueOrdersEtaSync();
+      if(document.hidden && USE_TRACCAR && diqaTrackerPollVisibleOrNeeded() && !traccarPollTimer && !traccarFetchPromise && !traccarAuthRejected && (traccarTokenOk()||TRACCAR_PROXY_URL)) startTraccarPolling();
+    },DIQA_PUBLIC_TRACK_INTERVAL);
+    window.addEventListener('online',()=>queueOrdersEtaSync());
 
     function parseGoogleDurationToMinutes(raw){
       if (raw == null) return null;
@@ -16408,6 +16470,8 @@ function addEmployee(){
       stopAutoAttendanceDailyDownload();
       diqaSocialStop();
       currentSessionRole = null;
+      diqaStopTodayTrack();
+      DIQA_PUBLIC_TRACK_CACHE.clear();
       currentEmployeeId = null;
       stopTraccarPolling();
       diqaUnsubscribePortraits();
